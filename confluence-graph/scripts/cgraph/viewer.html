@@ -16,6 +16,7 @@
   .muted { color: #555; }
   .key { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
   #err { display: none; padding: 60px 20px; }
+  #legend { position: fixed; left: 12px; bottom: 12px; background: #fff; padding: 6px 8px; border: 1px solid #ddd; }
 </style>
 </head>
 <body>
@@ -30,7 +31,8 @@
   <input id="q" placeholder="Find page or entity" size="22">
 </div>
 <div id="graph"></div>
-<div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis lines nodes up by last update: older left, newer right.</p><div id="legend"></div></div>
+<div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis lines nodes up by last update: older left, newer right.</p></div>
+<div id="legend"></div>
 <div id="err">The graph could not start in this browser. The same data is in graph.json and report.md next to this file.</div>
 <script>const DATA = /*DATA*/;</script>
 <script>/*FORCE_GRAPH*/</script>
@@ -92,7 +94,7 @@
             links: links.map(l => Object.assign({}, l, {source: l.source.id || l.source, target: l.target.id || l.target}))};
   }
 
-  function placeOnTime(data, is3d) {
+  function placeOnTime(data) {
     const on = $("time").checked && $("view").value === "pages" && dMin && dMax > dMin;
     for (const n of data.nodes) {
       delete n.fx;
@@ -107,7 +109,7 @@
     if (graph && graph._destructor) graph._destructor();
     el.innerHTML = "";
     const data = viewData();
-    placeOnTime(data, is3d);
+    placeOnTime(data);
     const make = is3d ? ForceGraph3D() : ForceGraph();
     graph = make(el)
       .width(el.clientWidth).height(el.clientHeight).backgroundColor("#ffffff")

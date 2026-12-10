@@ -39,7 +39,7 @@ def read_page(path: Path):
     text = path.read_text(encoding="utf-8")
     head, _, body = text.partition("\n---\n")
     meta = {}
-    for line in head.splitlines()[1:]:
+    for line in head.split("\n")[1:]:  # not splitlines(): U+2028 inside a title is data
         key, sep, val = line.partition(": ")
         if sep:
             meta[key] = json.loads(val)
@@ -52,9 +52,13 @@ def pages(root: Path):
 
 
 def known(root: Path, space: str) -> dict:
-    """page id -> stored version, so the crawler fetches only new or changed bodies."""
+    """page id -> stored (or blocked) version, so the crawler fetches only new or changed bodies."""
     folder = root / PAGES / _safe_id(space, "space")
-    return {p.stem: read_page(p)[0].get("version") for p in sorted(folder.glob("*.md"))} if folder.exists() else {}
+    if not folder.exists():
+        return {}
+    out = {p.stem: read_page(p)[0].get("version") for p in sorted(folder.glob("*.md"))}
+    out.update({p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.blocked"))})
+    return out
 
 
 def save(root: Path, meta: dict, body: str):
@@ -65,16 +69,26 @@ def save(root: Path, meta: dict, body: str):
     path = page_path(root, str(meta["space"]), str(meta["id"]))
     if path.exists() and str(read_page(path)[0].get("version")) == str(meta["version"]):
         return path, "unchanged", []
+    if path.with_suffix(".blocked").exists() and json.loads(path.with_suffix(".blocked").read_text()) == meta["version"]:
+        raise Blocked("blocked earlier at this version; skip this page")
+    tomb = path.with_suffix(".blocked")
     found = safety.scan("\n".join([body, *map(str, meta.values())]))
     if found["block"]:
+        # drop any older clean snapshot and remember this version, so later crawls skip it instead of refetching
+        path.unlink(missing_ok=True)
+        relations_path(root, str(meta["id"])).unlink(missing_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tomb.write_text(json.dumps(meta["version"]), encoding="utf-8")
         raise Blocked(f"blocked ({', '.join(sorted({k for k, _, _ in found['block']}))}); skip this page")
+    tomb.unlink(missing_ok=True)
     clean = {k: meta[k] for k in (*REQUIRED, *OPTIONAL) if meta.get(k) not in (None, "", [])}
     if found["flag"]:
         clean["sensitivity"] = ", ".join(found["flag"])
     head = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in clean.items())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"---\n{head}\n---\n{body.strip()[:MAX_BODY]}\n", encoding="utf-8")
-    return path, "saved", found["flag"]
+    body = body.strip()
+    path.write_text(f"---\n{head}\n---\n{body[:MAX_BODY]}\n", encoding="utf-8")
+    return path, "saved (truncated)" if len(body) > MAX_BODY else "saved", found["flag"]
 
 
 def relations_path(root: Path, page_id: str) -> Path:
@@ -125,4 +139,4 @@ def relations(root: Path, page_id: str) -> list:
     path = relations_path(root, page_id)
     if not path.exists():
         return []
-    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()[1:] if l.strip()]
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").split("\n")[1:] if l.strip()]

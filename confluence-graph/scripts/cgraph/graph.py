@@ -8,6 +8,7 @@ from . import store
 PAGE_URL_ID = re.compile(r"/pages/(\d+)")
 WIKILINK = re.compile(r"\[\[([^\]|#]+)")
 STRUCTURAL = {"in_space", "child_of", "links_to", "authored_by"}
+NOT_REFERENCE = {"in_space", "authored_by", "child_of"}  # edges that say nothing about reliance
 
 
 def norm(text: str) -> str:
@@ -33,7 +34,13 @@ def build(root) -> dict:
         return nid
 
     for meta, _ in snapshots:
-        by_title.setdefault(norm(meta["title"]), f"page:{meta['id']}")
+        by_title.setdefault(norm(meta["title"]), []).append((f"page:{meta['id']}", meta["space"]))
+
+    def resolve(title, src_id, src_space):
+        """Same title can exist in several spaces: prefer another space, never the page itself."""
+        cands = [(pid, sp) for pid, sp in by_title.get(norm(title), []) if pid != src_id]
+        cands.sort(key=lambda c: c[1] == src_space)
+        return cands[0][0] if cands else None
 
     for meta, body in snapshots:
         pid = node(f"page:{meta['id']}", type="page", label=meta["title"], space=meta["space"],
@@ -49,12 +56,16 @@ def build(root) -> dict:
             aid = node(f"person:{norm(meta['author'])}", type="person", label=meta["author"])
             links.append({"source": pid, "target": aid, "relation": "authored_by"})
         targets = {f"page:{m}" for m in PAGE_URL_ID.findall(body)}
-        targets |= {by_title[norm(t)] for t in WIKILINK.findall(body) if norm(t) in by_title}
+        targets |= {r for r in (resolve(t, pid, meta["space"]) for t in WIKILINK.findall(body)) if r}
         for t in sorted(targets - {pid}):
             links.append({"source": pid, "target": t, "relation": "links_to"})
         for r in store.relations(root, str(meta["id"])):
             key = norm(r["target"])
-            tid = by_title.get(key) or node(f"{r['kind']}:{key}", type=r["kind"], label=r["target"])
+            if not key:
+                continue
+            # uncrawled pages become "document"; entities keyed by name only, so one thing never splits by kind
+            kind = "document" if r["kind"] == "page" else r["kind"]
+            tid = resolve(r["target"], pid, meta["space"]) or node(f"entity:{key}", type=kind, label=r["target"])
             if tid != pid:
                 links.append({"source": pid, "target": tid, "relation": r["type"],
                               "evidence": r["evidence"], "confidence": r["confidence"]})
@@ -64,10 +75,14 @@ def build(root) -> dict:
         l["provenance"] = "EXTRACTED" if l["relation"] in STRUCTURAL else (
             "INFERRED" if l.get("confidence", 0) >= 0.5 else "AMBIGUOUS")
     communities = _communities(nodes, links)
-    inbound = Counter(l["target"] for l in links if l["relation"] not in {"in_space", "authored_by"})
+    sources = defaultdict(set)
+    for l in links:
+        if l["relation"] not in NOT_REFERENCE:
+            sources[l["target"]].add(l["source"])
+    inbound = {nid: len(s) for nid, s in sources.items()}  # distinct pages that rely on or point to it
     for nid, n in nodes.items():
         n["community"] = communities[nid]
-        n["inbound"] = inbound[nid]
+        n["inbound"] = inbound.get(nid, 0)
     return {"directed": True, "multigraph": True, "graph": {}, "nodes": list(nodes.values()), "links": links}
 
 
@@ -96,46 +111,57 @@ def _communities(nodes, links) -> dict:
     return {nid: ids[lab] for nid, lab in label.items()}
 
 
+def tag(n) -> str:
+    return f" [{n['sensitivity'].upper()}: do not share]" if n.get("sensitivity") else ""
+
+
+def _name(n) -> str:
+    where = n.get("space") or n.get("type")
+    return f"{n['label']} ({where})"
+
+
 def findings(g: dict, today: date) -> list:
     """Short, decision-useful lines for report.md."""
     nodes = {n["id"]: n for n in g["nodes"]}
-    content = [l for l in g["links"] if l["relation"] not in {"in_space", "authored_by"}]
+    content = [l for l in g["links"] if l["relation"] not in NOT_REFERENCE]
     pages_ = [n for n in nodes.values() if n["type"] == "page"]
     out = [f"{len(pages_)} pages, {sum(n['type'] == 'space' for n in nodes.values())} spaces, "
            f"{sum(n['type'] not in ('page', 'space', 'person') for n in nodes.values())} entities, {len(content)} relationships"]
 
-    hubs = sorted((n for n in nodes.values() if n["type"] != "space"), key=lambda n: -n["inbound"])[:8]
-    if hubs and hubs[0]["inbound"]:
-        out.append("## Most referenced")
-        out += [f"- {n['label']} ({n.get('team') or n['type']}): {n['inbound']} inbound" for n in hubs if n["inbound"]]
+    hubs = sorted((n for n in nodes.values() if n["type"] != "space" and n["inbound"] >= 3), key=lambda n: -n["inbound"])[:8]
+    if hubs:
+        out.append("## Most relied on (3+ pages point to it)")
+        out += [f"- {_name(n)}: {n['inbound']} pages" for n in hubs]
 
     spaces_by_node = defaultdict(set)
     for l in content:
         for a, b in ((l["source"], l["target"]), (l["target"], l["source"])):
-            if nodes[b].get("space"):
+            if nodes[b].get("space") and nodes[b]["type"] == "page":
                 spaces_by_node[a].add(nodes[b]["space"])
     bridges = sorted(((len(s), nid) for nid, s in spaces_by_node.items() if len(s) >= 3), reverse=True)[:8]
     if bridges:
         out.append("## Cross-team bridges (connect 3+ spaces)")
-        out += [f"- {nodes[nid]['label']}: {k} spaces" for k, nid in bridges]
+        out += [f"- {_name(nodes[nid])}: {k} spaces" for k, nid in bridges]
 
     stale = [n for n in pages_ if n["inbound"] >= 3 and _day(n["updated"]) and (today - _day(n["updated"])).days > 365]
     if stale:
         out.append("## Stale but relied on (3+ inbound, not updated in a year)")
-        out += [f"- {n['label']} ({n['team']}): last updated {n['updated']}, {n['inbound']} inbound" for n in sorted(stale, key=lambda n: n["updated"])[:8]]
+        out += [f"- {_name(n)}: last updated {n['updated']}, {n['inbound']} pages rely on it" for n in sorted(stale, key=lambda n: n["updated"])[:8]]
 
     flagged = [(l, nodes[l["source"]], nodes[l["target"]]) for l in content if l["relation"] in ("contradicts", "duplicates", "supersedes")]
-    titles = defaultdict(set)
+    titles = defaultdict(list)
     for n in pages_:
-        titles[norm(n["label"])].add(n["space"])
-    same_title = [t for t, s in titles.items() if len(s) > 1]
+        titles[norm(n["label"])].append(n)
+    same_title = [ns for ns in titles.values() if len({n["space"] for n in ns}) > 1]
     if flagged or same_title:
         out.append("## Conflicts and duplicates")
-        out += [f"- {s['label']} {l['relation']} {t['label']}: \"{l.get('evidence', '')}\"" for l, s, t in flagged[:10]]
-        out += [f"- Same title in {len(titles[t])} spaces: {t}" for t in same_title[:5]]
+        out += [f"- {_name(s)} {l['relation']} {_name(t)}: \"{l.get('evidence', '')}\"{tag(s)}" for l, s, t in flagged[:10]]
+        out += [f"- Same title in {', '.join(sorted({n['space'] for n in ns}))}: {ns[0]['label']}" for ns in same_title[:5]]
 
     team_pairs = Counter()
     for l in content:
+        if nodes[l["target"]]["type"] != "page":
+            continue
         a, b = nodes[l["source"]].get("team"), nodes[l["target"]].get("team")
         if a and b and a != b:
             team_pairs[tuple(sorted((a, b)))] += 1

@@ -7,5 +7,5 @@
       -> `cgraph build`: pages, spaces/teams, people, entities; structural + NL edges; communities; time
       -> graph.json (graphify node-link compatible) + one HTML (2D/3D toggle, time axis, as-of slider, teams view, search, evidence panel) + short report
       -> `cgraph query/path` for questions. Stdlib only, incremental by page version, tests
-- [ ] 4 Independent audit agent on both skills (usefulness, tokens, safety, code); fix findings
-- [ ] 5 Tests green, both zips built, commit, push, terse report
+- [x] 4 Independent audit agent on both skills (usefulness, tokens, safety, code); fix findings
+- [x] 5 Tests green, both zips built, commit, push, terse report

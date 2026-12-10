@@ -1,6 +1,4 @@
-# Output style (all briefs, drafts, reports, wiki pages)
-
-For HTML or artifacts, also read `style-html.md`.
+# Output style (all briefs, drafts, reports, wiki pages, any HTML)
 
 Readers are executives. Every word costs their time. If a word carries no information, delete it.
 

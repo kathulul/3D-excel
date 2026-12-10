@@ -50,6 +50,17 @@
 | Tokens | connectors.md and style.md loaded in full every run | Fallbacks and HTML rules split into on-demand files; SKILL.md output section cut to a pointer |
 | Value | Gaps found | Added reply-owed list, milestone countdown, pre-read digests, 1:1 packs, delegation hand-offs |
 
-## Remaining (for the 8:30 resume)
-- [ ] Final independent audit: zip install, simulated day incl. Jira/Confluence fallbacks, brief vs style.md; fix findings
-- [ ] Commit, push, concise report to user
+## Audit 3 (both skills, resolved)
+| Finding | Fix |
+|---|---|
+| Blocked exit 2 collided with usage errors | Exit 3; tests updated |
+| Fallback docs called `brain save` without `--title` | Fixed in merged connectors.md |
+| Unused `scan`, `vtt` commands; style-html.md; split connector docs | Cut or merged |
+| CLAUDE.md template repeated SKILL.md rules each session | Layers and Guardrails removed (286 words) |
+| cgraph: old snapshot kept after a PHI block | Tombstone; snapshot and edges deleted |
+| cgraph: `</script>` in titles could break graph.html | `<` escaped; test |
+| cgraph: same-title pages resolved to self; inbound counted repeats | Cross-space resolution; distinct sources |
+| cgraph: MNPI tags missing from query, path, report | Tagged everywhere |
+
+## Unverified
+- Real M365, Zoom and Confluence connectors: tested with simulated inputs only.

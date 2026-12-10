@@ -10,7 +10,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import people, raw, safety, tasks, vtt, wiki
+from . import people, raw, tasks, vtt, wiki
 from .vault import DATE_RE, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, pointer, vault_path
 
 SKILL_DIR = Path(__file__).resolve().parents[2]
@@ -126,7 +126,7 @@ def cmd_save(a, root):
         path, created, flags = raw.save(root, a.source, a.title, body, a.date or a.today, a.id, dict(a.meta), a.redact)
     except raw.Blocked as e:
         print(f"NOT SAVED: {e}", file=sys.stderr)
-        return 2
+        return 3  # 2 is argparse's usage error
     print(f"{'saved' if created else 'duplicate'}: {path.relative_to(root)}{_tag(', '.join(flags))}")
 
 
@@ -261,21 +261,6 @@ def cmd_today(a, root):
     print(f"lint: {sum(len(v) for v in wiki.lint(root).values())}")
 
 
-# --- utilities ---------------------------------------------------------------------------------
-
-def cmd_scan(a, root):
-    found = safety.scan(Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read())
-    for kind, line, _ in found["block"]:
-        print(f"BLOCK {kind} line {line}")  # no excerpt: the transcript must not carry the PHI either
-    if found["flag"]:
-        print(f"FLAG {', '.join(found['flag'])}")
-    return 2 if found["block"] else 0
-
-
-def cmd_vtt(a, root):
-    print(vtt.to_text(Path(a.file).read_text(encoding="utf-8")))
-
-
 def _kv(s):
     key, sep, val = s.partition("=")
     if not sep or not key.strip():
@@ -342,14 +327,10 @@ def build_parser():
     s = add("context", cmd_context, "everything the wiki links to a person/project/topic")
     s.add_argument("name")
 
-    s = add("scan", cmd_scan, "safety scan text (stdin or --file)")
-    s.add_argument("--file")
-    s = add("vtt", cmd_vtt, "flatten a .vtt transcript")
-    s.add_argument("file")
     return p
 
 
-NO_VAULT_NEEDED = {"init", "doctor", "help", "scan", "vtt"}
+NO_VAULT_NEEDED = {"init", "doctor", "help"}
 
 
 def main(argv=None) -> int:

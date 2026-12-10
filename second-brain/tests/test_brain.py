@@ -72,7 +72,7 @@ class VaultFlow(VaultCase):
     def test_phi_is_blocked_unless_redacted(self):
         body = "Patient ID: 4471-A had an AE. SSN 123-45-6789."
         code, out, err = run(self.v, "save", "--source", "email", "--title", "AE", stdin=body)
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 3)
         self.assertIn("NOT SAVED", err)
         self.assertEqual(raw.pending(self.v), [])
 
@@ -310,9 +310,9 @@ class AuditV2(VaultCase):
 
     def test_phi_in_metadata_or_id_is_blocked(self):
         code, _, _ = run(self.v, "save", "--source", "email", "--title", "x", "--meta", "from=Patient name: Robert Alvarez", stdin="b")
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 3)
         code, _, _ = run(self.v, "save", "--source", "email", "--title", "x", "--id", "MRN 1234567", stdin="b")
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 3)
 
     def test_clinops_language_is_not_blocked(self):
         for s in ("patient numbers are below plan", "subject not to exceed $2M", "Patient identification strategy",
@@ -350,9 +350,10 @@ class AuditV2(VaultCase):
         self.assertIn("OVERDUE 2026-12-01  Mine  (wiki/topics/T.md)", out)  # date once, no "me"
         self.assertNotIn("cold", out)
 
-    def test_scan_never_echoes_phi_and_recent_shows_details(self):
-        out = run(self.v, "scan", stdin="SSN 123-45-6789")[1]
-        self.assertNotIn("6789", out)
+    def test_blocked_save_never_echoes_phi_and_recent_shows_details(self):
+        code, out, err = run(self.v, "save", "--source", "email", "--title", "x", stdin="SSN 123-45-6789")
+        self.assertEqual(code, 3)
+        self.assertNotIn("6789", out + err)
         run(self.v, "log", "ingest", "3 sources", "--details", "[[A]]")
         self.assertIn("[[A]]", run(self.v, "recent", "--op", "ingest")[1])
 

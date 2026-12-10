@@ -47,3 +47,7 @@ One line each: decision, then the reason after the dash.
 43. Time sits on the horizontal axis in both 2D and 3D — tested: a depth axis in 3D was invisible from the default camera.
 44. Stdlib label propagation for clusters, not a graph library — nothing to install on locked-down laptops; good enough for thousands of pages.
 45. The safety module is vendored into confluence-graph, and a test fails if it drifts from second-brain's copy.
+46. Blocked saves exit 3 in both skills — 2 is argparse's usage error, so the two were indistinguishable.
+47. Cut `brain scan`, `brain vtt` and style-html.md; merged the two connector references — no workflow called them; fewer files to load.
+48. Workspace CLAUDE.md drops Layers and Guardrails — they duplicated SKILL.md and ingest.md and were loaded every session.
+49. A blocked Confluence page leaves a tombstone and deletes its old snapshot and edges — PHI never lingers from an earlier version.

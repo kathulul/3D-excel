@@ -11,7 +11,7 @@ def write_html(g: dict, path: Path) -> None:
     html = TEMPLATE.read_text(encoding="utf-8")
     for marker, name in LIBS.items():  # libraries first, so page titles can never collide with a marker
         html = html.replace(marker, (HERE / "vendor" / name).read_text(encoding="utf-8"), 1)
-    # "</" would end the <script> block early; U+2028/9 break JS string literals in older engines
+    # any "<" could open </script> or <!-- inside the script block; U+2028/9 break JS literals in older engines
     data = json.dumps({"nodes": g["nodes"], "links": g["links"]}, ensure_ascii=False)
-    data = data.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    data = data.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     path.write_text(html.replace("/*DATA*/", data, 1), encoding="utf-8")

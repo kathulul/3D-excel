@@ -25,7 +25,7 @@ def cmd_save(a, root):
         path, status, flags = store.save(root, meta, body)
     except store.Blocked as e:
         print(f"NOT SAVED: {e}", file=sys.stderr)
-        return 2
+        return 3  # 2 is argparse's usage error
     print(f"{status}: {path.relative_to(root)}" + (f"  [{', '.join(flags).upper()}]" if flags else ""))
 
 
@@ -37,7 +37,7 @@ def cmd_pending(a, root):
 
 
 def cmd_relate(a, root):
-    print(f"{a.page_id}: {store.relate(root, a.page_id, sys.stdin.read().splitlines())} relation(s)")
+    print(f"{a.page_id}: {store.relate(root, a.page_id, sys.stdin.read().split("\n"))} relation(s)")
 
 
 def _load(root):
@@ -71,14 +71,16 @@ def _one(g, text):
 def cmd_query(a, root):
     g = _load(root)
     labels = {n["id"]: n["label"] for n in g["nodes"]}
+    by_id = {n["id"]: n for n in g["nodes"]}
     hits = graph.find(g, a.text)
     for n in hits[:5]:
-        print(f"{n['label']} [{n['type']}, {n.get('team', '')}, {n.get('updated', '')}] {n.get('url', '')}")
-        rels = [(l, o) for l, o in graph.neighbours(g, n["id"]) if l["relation"] != "in_space"]
+        print(f"{n['label']} [{n['type']}, {n.get('team', '')}, {n.get('updated', '')}] {n.get('url', '')}{graph.tag(n)}")
+        hide = set() if a.all else graph.STRUCTURAL - {"links_to"}
+        rels = [(l, o) for l, o in graph.neighbours(g, n["id"]) if l["relation"] not in hide | {"in_space"}]
         for link, other in sorted(rels, key=lambda x: x[0]["relation"])[:a.limit]:
             arrow = "→" if link["source"] == n["id"] else "←"
             ev = f': "{link["evidence"]}"' if link.get("evidence") else ""
-            print(f"  {arrow} {link['relation']} {labels[other]}{ev}")
+            print(f"  {arrow} {link['relation']} {labels[other]}{ev}{graph.tag(by_id[link['source']])}")
     if not hits:
         print(f"nothing matches {a.text!r}")
 
@@ -90,11 +92,11 @@ def cmd_path(a, root):
     if chain is None:
         print(f"no connection between {start['label']} and {goal['label']}")
         return
-    labels = {n["id"]: n["label"] for n in g["nodes"]}
-    print(labels[start["id"]])
+    by_id = {n["id"]: n for n in g["nodes"]}
+    print(start["label"])
     for l in chain:
         ev = f': "{l["evidence"]}"' if l.get("evidence") else ""
-        print(f"  {l['relation']} ({labels[l['source']]} → {labels[l['target']]}){ev}")
+        print(f"  {l['relation']} ({by_id[l['source']]['label']} → {by_id[l['target']]['label']}){ev}{graph.tag(by_id[l['source']])}")
 
 
 def build_parser():
@@ -120,6 +122,7 @@ def build_parser():
     s = add("query", cmd_query, "a node and its relationships with evidence")
     s.add_argument("text")
     s.add_argument("--limit", type=int, default=25)
+    s.add_argument("--all", action="store_true", help="include authorship and parent edges")
     s = add("path", cmd_path, "how two things connect")
     s.add_argument("start")
     s.add_argument("goal")

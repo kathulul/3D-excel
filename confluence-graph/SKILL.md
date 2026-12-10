@@ -15,7 +15,7 @@ One job: turn sprawling Confluence spaces into a map of what relates to what, ac
    - `cgraph known <SPACE>` lists the stored versions. Fetch bodies only for pages that are new or whose version changed.
    - `cgraph save --meta '<json>'` with the body on stdin. The meta must have `id, space, title, version` and may have `url, author, created, updated, parent_id, labels, team, space_name`.
      Set `team` to the owning team if the space or labels make it clear. Keep links as URLs.
-   - Exit 2 means the page was blocked (PHI or a credential): skip it and count it.
+   - Exit 3 means the page was blocked (PHI or a credential): skip it and count it.
 3. **Extract relationships.** `cgraph pending` lists the pages needing work. Give batches of ~15 pages to subagents with [extract](references/extract.md).
    Each one reads its pages from `<workspace>/pages/<SPACE>/<id>.md` and runs `cgraph relate <id>` with JSONL on stdin.
 4. **Build.** `cgraph build` writes `out/graph.html` (open it), `out/graph.json` and `out/report.md`.

@@ -6,7 +6,7 @@ Claude: read this file first, every session. Keep it under ~120 lines; push deta
 ## Me
 - Name: {{name}}
 - Role: {{role}}
-- Company context: {{company}} (pharma; regulated industry — see Guardrails)
+- Company context: {{company}} (pharma; regulated industry)
 - Manager ("boss"): [[{{boss}}]]
 - Working style: short answers first, detail on request; recommendations, not surveys.
 
@@ -22,12 +22,6 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 | Term | Meaning |
 |------|---------|
 
-## Layers (do not blur them)
-- `raw/YYYY-MM-DD/` — immutable captures (emails, Teams, docs, Zoom summaries). Never edit; never delete.
-- `wiki/` — Claude-owned synthesis. `index.md` = catalog of every page; `log.md` = append-only timeline.
-  - `topics/` one per responsibility area · `people/` · `projects/` · `decisions/` · `meetings/`
-- `outputs/` — things produced for me: `approvals/`, `boss/`, `briefs/`. Drafts only.
-
 ## Page conventions
 - Filenames are the page title (`Jane Doe.md`, `CMC Digital Roadmap.md`); link with `[[Title]]`.
 - Every factual claim cites its source: `([[raw/2026-12-10/email-q1-budget-1a2b3c4d]])` or a wiki page (path links resolve; lint checks them).
@@ -39,9 +33,3 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 - People pages keep `last_contact: YYYY-MM-DD` in frontmatter, updated on ingest.
 - Decisions get their own page: context, options, decision, owner, date, source.
 
-## Guardrails (non-negotiable)
-- Never capture PHI, patient/subject identifiers, or credentials. The save script blocks them; do not work around it.
-- MNPI / privileged material is tagged `sensitivity:` and never pasted into outputs meant for others.
-- This wiki is NOT a GxP record or a system of record. Decisions that need a controlled record go there too.
-- Never send email, post to Teams, accept meetings or approve anything. Drafts only; I press send.
-- Stay inside the company boundary: the vault lives in my OneDrive/managed device, nowhere else.
