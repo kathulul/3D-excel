@@ -11,13 +11,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import people, raw, safety, tasks, vtt, wiki
-from .vault import DATE_RE, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, parse_date, pointer, vault_path
+from .vault import DATE_RE, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, pointer, vault_path
 
 SKILL_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES = SKILL_DIR / "templates"
 PAGE_TYPES = {"topic": "topics", "person": "people", "project": "projects",
               "decision": "decisions", "meeting": "meetings"}
-INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS, MILESTONE_DAYS = 2, 40, 30, 90
+INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS = 2, 40, 30
 DUE_TOKEN = re.compile(r"\s*(?:📅|due::?)\s*\d{4}-\d{2}-\d{2}")
 
 
@@ -202,19 +202,6 @@ def _task_line(t, today):
     return f"{flag}{t.due or '-'}  {who}{DUE_TOKEN.sub('', t.text)}  ({t.source}){_tag(t.sensitivity)}"
 
 
-def milestones(root):
-    """(date, name) rows from CLAUDE.md's Milestones table: readouts, submissions, PDUFA, go-lives."""
-    text = (root / "CLAUDE.md").read_text(encoding="utf-8")
-    sec = text.split("## Milestones", 1)[1].split("\n## ", 1)[0] if "## Milestones" in text else ""
-    rows = []
-    for line in sec.splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        d = parse_date(cells[1]) if len(cells) > 1 and DATE_RE.fullmatch(cells[1]) else None
-        if d:
-            rows.append((d, cells[0]))
-    return sorted(rows)
-
-
 def cmd_loops(a, root):
     found = [t for t in tasks.open_tasks(root)
              if (not a.mine or not t.owner) and (not a.waiting or t.owner) and (not a.overdue or t.overdue(a.today))
@@ -259,7 +246,6 @@ def cmd_today(a, root):
         ("waiting overdue", [x for x in open_ if x.owner and x.overdue(t)]),
     ]
     cold = sorted((d, n) for n, d in people.last_contact(root).items() if d and (t - d).days > COLD_DAYS)
-    soon = [(d, n) for d, n in milestones(root) if t <= d <= t + timedelta(days=MILESTONE_DAYS)]
 
     print(f"{t:%a %d %b %Y}  vault {root}")
     print("runs: " + ", ".join(f"{op} {_ago(d, t)}" for op, d in last.items()))
@@ -272,8 +258,6 @@ def cmd_today(a, root):
             print(f"  {_task_line(x, t)}")
     if cold:
         print(f"cold >{COLD_DAYS}d ({len(cold)}): " + ", ".join(f"{n} ({d})" for d, n in cold[:5]))
-    if soon:
-        print("milestones: " + ", ".join(f"{n} {d:%d %b} ({(d - t).days}d)" for d, n in soon))
     print(f"lint: {sum(len(v) for v in wiki.lint(root).values())}")
 
 
@@ -318,7 +302,7 @@ def build_parser():
     add("help", cmd_help, "what you can ask for")
 
     s = add("save", cmd_save, "capture a source into raw/ (body on stdin or --file)")
-    s.add_argument("--source", required=True, help="email | teams | zoom | teams-meeting | doc | jira | confluence | note")
+    s.add_argument("--source", required=True, help="email | teams | zoom | teams-meeting | doc | note")
     s.add_argument("--title", required=True)
     s.add_argument("--date", type=date.fromisoformat)
     s.add_argument("--id", default="", help="stable source id (message id, meeting uuid) for dedupe")
@@ -347,7 +331,7 @@ def build_parser():
     s.add_argument("--op")
     s.add_argument("-n", type=int, default=10)
 
-    add("today", cmd_today, "one call: runs due, overdue, due soon, waiting, cold contacts, milestones")
+    add("today", cmd_today, "one call: runs due, overdue, due soon, waiting, cold contacts")
     s = add("loops", cmd_loops, "open tasks across the wiki")
     s.add_argument("--mine", action="store_true")
     s.add_argument("--waiting", action="store_true", help="only tasks owned by others")

@@ -1,14 +1,11 @@
-# morning: approvals + boss + brief
+# morning: the day, ready to act on
 
-1. Run `brain today`. Its output feeds the brief.
-2. **Run three jobs in parallel** if subagents are available (Claude Code, Cowork); otherwise run them in order. Give each a self-contained brief:
-   vault path, boss name, responsibility areas, the time window, the workflow file to follow, and "return ≤15 lines, no prose".
-   Subagents read only their workflow file, never SKILL.md or other workflows.
-   - A: [approvals](approvals.md). It returns the summary table.
-   - B: [boss](boss.md). It returns ranked asks with draft locations.
-   - D: reply owed. Mail and Teams threads where the last message is to the user, it asks something, and it's unanswered for 2+ business days.
-     Returns up to 8 lines: person, topic, days waiting. Excludes approvals (A has those).
-   - C: calendar prep. For today's meetings that involve a key person, boss or open loop, it returns one line each: time, meeting, what to push for.
-     It uses `brain context "<attendee or project>"`, and only for those meetings.
-3. Compose the brief per [brief](brief.md) from `today` and A, B, C and D. Only the main agent writes files and logs.
-4. `brain log morning "<n> approvals, <n> boss asks, <n> meetings prepped"`. Reply with the brief itself.
+1. Run `brain today`.
+2. Run four jobs in parallel if subagents are available, otherwise in order. Each gets: vault path, boss, areas, window (since the last `morning` log entry, or 3 business days),
+   its instructions, and "return ≤15 lines, no prose".
+   - A, approvals: follow [approvals](approvals.md).
+   - B, boss asks: follow [boss](boss.md).
+   - C, meetings: today's meetings involving the boss, a key person or an open loop. One line each: time, meeting, what to push for (from `brain context`).
+   - D, replies owed: mail and Teams threads where the last message asks the user something, unanswered 2+ business days. ≤8 lines: person, topic, days. No approvals.
+3. Write the brief per [brief](brief.md). Only you write files and logs.
+4. `brain log morning "<n> approvals, <n> boss asks, <n> replies owed"`. Reply with the brief.

@@ -267,7 +267,7 @@ class V2(VaultCase):
     def test_help_needs_no_vault(self):
         code, out, _ = run(Path(self.tmp.name) / "none", "help")
         self.assertEqual(code, 0)
-        self.assertTrue(out.startswith("Second Brain: what to say"))
+        self.assertTrue(out.startswith("Second Brain\n"))
 
     def test_index_uses_summaries_newest_decisions_first(self):
         run(self.v, "new", "decision", "2026-01-05 Old call")
@@ -344,14 +344,11 @@ class AuditV2(VaultCase):
         self.assertIn("wiki/topics/CRO Oversight.md", out)
         self.assertNotIn("index.md", out)
 
-    def test_today_is_terse_with_milestones(self):
+    def test_today_is_terse(self):
         (self.v / "wiki/topics/T.md").write_text("- [ ] Mine 📅 2026-12-01\n")
-        s = self.v / "CLAUDE.md"
-        s.write_text(s.read_text().replace("|-----------|------|-------|", "|-----------|------|-------|\n| Ph3 readout | 2027-01-15 | Bo |"))
         out = run(self.v, "today")[1]
         self.assertIn("OVERDUE 2026-12-01  Mine  (wiki/topics/T.md)", out)  # date once, no "me"
         self.assertNotIn("cold", out)
-        self.assertIn("milestones: Ph3 readout 15 Jan (36d)", out)
 
     def test_scan_never_echoes_phi_and_recent_shows_details(self):
         out = run(self.v, "scan", stdin="SSN 123-45-6789")[1]

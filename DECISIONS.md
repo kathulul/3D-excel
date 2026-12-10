@@ -37,3 +37,5 @@ One line each: decision, then the reason after the dash.
 33. The safety scan covers metadata and ids, not just bodies, and is tuned against clinops false positives.
 34. Instruction files split by when they're needed (fallbacks, HTML style) — the every-run context stays small.
 35. Morning adds a "reply owed" subagent, and CLAUDE.md gets a Milestones table that `brain today` counts down — the two most time-saving gaps the audit found.
+36. SUPERSEDES 27-31: Atlassian removed from second-brain at the user's direction (not useful there). Confluence becomes its own skill, `confluence-graph/`.
+37. "One thing done really well": second-brain exposes 4 requests (set up, morning, evening, ask). Cut: graph, milestones, 1:1 packs, delegation, pre-read digests, nudge drafts, portfolio.

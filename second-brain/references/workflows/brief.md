@@ -15,7 +15,6 @@ Reply owed: Dev Patel, budget reforecast (4d); Ana Ruiz, CRO contract (3d)
 Approvals 5: 4 drafted, 1 needs a look (Ariba PO $310K, no budget line). outputs/approvals/2026-12-12.md
 Boss: board one-pager due Mon, draft ready. outputs/boss/…
 Waiting: Bo Li, MES vendor shortlist, 6d late, nudge drafted
-Ph3 readout in 36d [MNPI]
 Cold: Sam Ortiz (14 Oct), shares the CDP budget
 ```
 
