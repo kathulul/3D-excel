@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Confluence map</title>
+<style>
+  body { margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; background: #fff; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+         padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+  #bar label { display: flex; gap: 4px; align-items: center; }
+  #graph { position: fixed; top: 44px; left: 0; right: 320px; bottom: 0; }
+  #side { position: fixed; top: 44px; right: 0; width: 320px; bottom: 0; overflow: auto; padding: 12px; border-left: 1px solid #ddd; box-sizing: border-box; }
+  #side h2 { font-size: 15px; margin: 0 0 4px; }
+  #side ul { padding-left: 16px; margin: 4px 0; }
+  #side li { margin-bottom: 6px; }
+  .muted { color: #555; }
+  .key { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
+  #err { display: none; padding: 60px 20px; }
+  #legend { position: fixed; left: 12px; bottom: 12px; background: #fff; padding: 6px 8px; border: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong id="title">Confluence map</strong>
+  <label><select id="view"><option value="pages">Pages</option><option value="teams">Teams</option></select></label>
+  <label><select id="mode"><option value="2d">2D</option><option value="3d">3D</option></select></label>
+  <label><input type="checkbox" id="time"> Time axis</label>
+  <label>As of <input type="range" id="asof" min="0" max="100" value="100"><span id="asofv"></span></label>
+  <label><select id="color"><option value="team">Colour: team</option><option value="community">Colour: cluster</option></select></label>
+  <label><input type="checkbox" id="people"> People</label>
+  <input id="q" placeholder="Find page or entity" size="22">
+</div>
+<div id="graph"></div>
+<div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis lines nodes up by last update: older left, newer right.</p></div>
+<div id="legend"></div>
+<div id="err">The graph could not start in this browser. The same data is in graph.json and report.md next to this file.</div>
+<script>const DATA = /*DATA*/;</script>
+<script>/*FORCE_GRAPH*/</script>
+<script>/*FORCE_GRAPH_3D*/</script>
+<script>
+(function () {
+  if (typeof ForceGraph === "undefined") { document.getElementById("err").style.display = "block"; return; }
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const PALETTE = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#393b79", "#637939"];
+  const SKIP = new Set(["in_space", "authored_by"]);
+  const dateOf = n => n.updated || n.created || "";
+  const dates = DATA.nodes.map(dateOf).filter(Boolean).sort();
+  const dMin = dates[0], dMax = dates[dates.length - 1];
+  const toNum = d => d ? Date.parse(d) : NaN;
+  let graph = null, focusId = null;
+
+  const keyOf = n => $("color").value === "team" ? (n.team || n.type) : String(n.community);
+  const teamKeys = [...new Set(DATA.nodes.filter(n => n.type !== "person" && n.type !== "space").map(n => n.team || n.type))].sort();
+  const commKeys = [...new Set(DATA.nodes.map(n => String(n.community)))];
+  // index-based palette: distinct colours for the first 12 keys, grey beyond
+  const colour = k => { const keys = $("color").value === "team" ? teamKeys : commKeys; const i = keys.indexOf(String(k)); return i >= 0 && i < PALETTE.length ? PALETTE[i] : "#999"; };
+
+  function asOfDate() {
+    if (!dMin) return null;
+    const t = toNum(dMin) + (toNum(dMax) - toNum(dMin)) * $("asof").value / 100;
+    return new Date(t).toISOString().slice(0, 10);
+  }
+
+  function viewData() {
+    const cutoff = asOfDate();
+    $("asofv").textContent = cutoff || "";
+    const showPeople = $("people").checked;
+    const keep = new Map();
+    for (const n of DATA.nodes) {
+      if (n.type === "space" || (n.type === "person" && !showPeople)) continue;
+      if (cutoff && dateOf(n) && dateOf(n) > cutoff) continue;
+      keep.set(n.id, n);
+    }
+    let links = DATA.links.filter(l => keep.has(l.source.id || l.source) && keep.has(l.target.id || l.target)
+                                     && (showPeople || !SKIP.has(l.relation)) && l.relation !== "in_space");
+    if ($("view").value === "teams") {
+      const team = id => keep.get(id).team || keep.get(id).label;
+      const tn = new Map(), tl = new Map();
+      for (const n of keep.values()) if (n.type === "page") {
+        const t = tn.get(n.team) || {id: "team:" + n.team, label: n.team, team: n.team, type: "team", inbound: 0, pages: 0, updated: ""};
+        t.pages++; t.inbound += n.inbound; if (dateOf(n) > t.updated) t.updated = dateOf(n); tn.set(n.team, t);
+      }
+      for (const l of links) {
+        const a = team(l.source.id || l.source), b = team(l.target.id || l.target);
+        if (!tn.has(a) || !tn.has(b) || a === b) continue;
+        const k = [a, b].sort().join("\u0000");
+        tl.set(k, (tl.get(k) || 0) + 1);
+      }
+      return {nodes: [...tn.values()].map(t => Object.assign(t, {val: 1 + Math.sqrt(t.pages)})),
+              links: [...tl].map(([k, c]) => { const [a, b] = k.split("\u0000"); return {source: "team:" + a, target: "team:" + b, relation: c + " links", weight: c}; })};
+    }
+    return {nodes: [...keep.values()].map(n => Object.assign({}, n, {val: 1 + n.inbound})),
+            links: links.map(l => Object.assign({}, l, {source: l.source.id || l.source, target: l.target.id || l.target}))};
+  }
+
+  function placeOnTime(data) {
+    const on = $("time").checked && $("view").value === "pages" && dMin && dMax > dMin;
+    for (const n of data.nodes) {
+      delete n.fx;
+      const t = toNum(dateOf(n));
+      if (on && !isNaN(t)) n.fx = -400 + 800 * (t - toNum(dMin)) / (toNum(dMax) - toNum(dMin));  // left = older
+    }
+  }
+
+  function render() {
+    const is3d = $("mode").value === "3d";
+    const el = $("graph");
+    if (graph && graph._destructor) graph._destructor();
+    el.innerHTML = "";
+    const data = viewData();
+    placeOnTime(data);
+    const make = is3d ? ForceGraph3D() : ForceGraph();
+    graph = make(el)
+      .width(el.clientWidth).height(el.clientHeight).backgroundColor("#ffffff")
+      .graphData(data)
+      .nodeId("id").nodeVal("val")
+      .nodeLabel(n => esc(n.label) + (n.team ? " · " + esc(n.team) : "") + (dateOf(n) ? " · " + esc(dateOf(n)) : ""))
+      .nodeColor(n => n.id === focusId ? "#000" : colour(keyOf(n)))
+      .linkColor(l => l.provenance === "EXTRACTED" ? "#bbb" : l.provenance === "AMBIGUOUS" ? "#e0a0a0" : "#5b8def")
+      .linkWidth(l => l.weight ? Math.min(8, Math.sqrt(l.weight)) : (l.provenance === "EXTRACTED" ? 0.5 : 1.2))
+      .linkLabel(l => esc(l.relation) + (l.evidence ? ": " + esc(l.evidence) : ""))
+      .linkDirectionalArrowLength(is3d || $("view").value === "teams" ? 0 : 3).linkDirectionalArrowRelPos(1)
+      .onNodeClick(show)
+      .cooldownTicks(120).onEngineStop(() => { if (!graph._fitted) { graph._fitted = true; graph.zoomToFit(400, 40); } });
+    if (!is3d) {
+      graph.nodeRelSize(4);
+      if ($("view").value === "teams") graph.nodeCanvasObjectMode(() => "after").nodeCanvasObject((n, ctx, scale) => {
+        ctx.font = `${12 / scale}px system-ui, sans-serif`; ctx.fillStyle = "#111"; ctx.textAlign = "center";
+        ctx.fillText(`${n.label} (${n.pages})`, n.x, n.y + 4 * Math.sqrt(n.val) + 12 / scale);
+      });
+    }
+    legend();
+  }
+
+  function show(n) {
+    focusId = n.id;
+    const side = $("side");
+    side.textContent = "";
+    const h = document.createElement("h2"); h.textContent = n.label; side.appendChild(h);
+    const meta = document.createElement("div"); meta.className = "muted";
+    meta.textContent = [n.type, n.team, dateOf(n) && "updated " + dateOf(n), n.inbound && n.inbound + " inbound", n.pages && n.pages + " pages"].filter(Boolean).join(" · ");
+    side.appendChild(meta);
+    if (n.sensitivity) { const s = document.createElement("p"); s.textContent = n.sensitivity.toUpperCase() + ": do not share"; side.appendChild(s); }
+    if (/^https:\/\//.test(n.url || "")) { const a = document.createElement("a"); a.href = n.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open in Confluence"; side.appendChild(a); }
+    const rels = DATA.links.filter(l => (l.source.id || l.source) === n.id || (l.target.id || l.target) === n.id).filter(l => l.relation !== "in_space");
+    if (rels.length) {
+      const ul = document.createElement("ul");
+      const byId = new Map(DATA.nodes.map(x => [x.id, x]));
+      for (const l of rels.slice(0, 60)) {
+        const out = (l.source.id || l.source) === n.id;
+        const other = byId.get(out ? (l.target.id || l.target) : (l.source.id || l.source));
+        const li = document.createElement("li");
+        li.textContent = (out ? l.relation + " → " : "← " + l.relation + " ") + (other ? other.label : "?") + (l.evidence ? ': "' + l.evidence + '"' : "");
+        ul.appendChild(li);
+      }
+      side.appendChild(ul);
+    }
+    graph.nodeColor(graph.nodeColor());
+  }
+
+  function legend() {
+    const box = document.createElement("div");
+    const keys = $("color").value === "team" ? teamKeys : [];
+    for (const k of keys.slice(0, PALETTE.length)) {
+      const row = document.createElement("div");
+      const sw = document.createElement("span"); sw.className = "key"; sw.style.background = colour(k);
+      row.appendChild(sw); row.appendChild(document.createTextNode(k)); box.appendChild(row);
+    }
+    const old = $("legend"); if (old) old.replaceWith(Object.assign(box, {id: "legend"}));
+  }
+
+  $("q").addEventListener("keydown", e => {
+    if (e.key !== "Enter") return;
+    const q = e.target.value.toLowerCase();
+    const hit = graph.graphData().nodes.find(n => String(n.label).toLowerCase().includes(q));
+    if (!hit) return;
+    show(hit);
+    if ($("mode").value === "3d") graph.cameraPosition({x: hit.x * 1.4, y: hit.y * 1.4, z: (hit.z || 0) + 200}, hit, 800);
+    else { graph.centerAt(hit.x, hit.y, 800); graph.zoom(4, 800); }
+  });
+  for (const id of ["view", "mode", "time", "color", "people"]) $(id).addEventListener("change", render);
+  $("asof").addEventListener("input", render);
+  window.addEventListener("resize", render);
+  if (!dMin) { $("asof").disabled = true; $("time").disabled = true; }
+  render();
+})();
+</script>
+</body>
+</html>

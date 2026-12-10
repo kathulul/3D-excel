@@ -1,0 +1,12 @@
+# collect: capture what matters, raw
+
+1. The window is from `brain last collect` (or 3 days on the first run) until now.
+2. Pull candidates from each live connector, newest first:
+   - Mail: inbox and sent. Teams: chats and channels with mentions or responsibility-area matches.
+   - Meetings: Zoom AI summaries and action items, Teams recaps. Files: SharePoint/OneDrive docs created, edited or shared with the user.
+3. Capture each one: `brain save --source <email|teams|zoom|teams-meeting|doc> --title "<subject>" --id "<source id>" --date <YYYY-MM-DD>
+   --meta from="<sender>" --meta topics="<area>" --meta url="<link>"`, with the body on stdin.
+   - The body is the substance only: strip signatures, disclaimers and quoted history. Keep meeting summaries whole. A doc gets a ≤300-word summary plus its link.
+   - Uncertain relevance: add `--meta relevance=low`.
+   - Exit 3 means blocked: skip it and list it. Never reword content to get past the block.
+4. `brain log collect "<n> captured: <n> email, <n> teams, <n> meetings, <n> docs; <n> blocked"`.
