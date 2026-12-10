@@ -1,5 +1,6 @@
 """Run: python3 -m unittest discover -s second-brain/tests"""
 import io
+import re
 import os
 import sys
 import tempfile
@@ -130,7 +131,7 @@ class VaultFlow(VaultCase):
         self.assertEqual(run(self.v, "last", "ingest")[1].strip(), "never")
         self.assertIn("## [2026-12-10] collect | 12 items\n\n- email: 10", (self.v / "wiki/log.md").read_text())
         out = run(self.v, "today")[1]
-        self.assertIn("runs: collect 2026-12-10 (0d), ingest never, review never", out)
+        self.assertIn("runs: morning never, collect 2026-12-10 (0d), ingest never, review never", out)
         self.assertIn("due: ingest no (0 pending), review no", out)  # 2026-12-10 is a Thursday
 
 
@@ -343,6 +344,17 @@ class AuditV2(VaultCase):
         out = run(self.v, "context", "CRO Oversight")[1]
         self.assertIn("wiki/topics/CRO Oversight.md", out)
         self.assertNotIn("index.md", out)
+
+    def test_catch_up_after_time_away(self):
+        run(self.v, "log", "morning", "x")
+        self.assertNotIn("catch-up", run(self.v, "--today", "2026-12-14", "today")[1])  # a weekend is not time away
+        self.assertIn("catch-up: last morning 2026-12-10 (7d ago)", run(self.v, "--today", "2026-12-17", "today")[1])
+
+    def test_every_doc_link_resolves(self):
+        skill = Path(__file__).resolve().parents[1]
+        for md in skill.rglob("*.md"):
+            for target in re.findall(r"\]\(([^)#]+\.md)\)", md.read_text()):
+                self.assertTrue((md.parent / target).exists(), f"{md.relative_to(skill)} -> {target}")
 
     def test_today_is_terse(self):
         (self.v / "wiki/topics/T.md").write_text("- [ ] Mine 📅 2026-12-01\n")

@@ -23,6 +23,8 @@ The vault holds `raw/` (immutable captures), `wiki/` (your synthesis) and `CLAUD
 
 ## Output
 Read [style](references/style.md) before writing anything the user reads. Bottom line first. Every word must carry information.
+When the user corrects an output ("drop X", "always flag Y", "too long"), add one line to the `Preferences` section of `<vault>/CLAUDE.md` and confirm in one line.
+Every later run applies it. Never ask the same thing twice.
 
 ## Safety
 - Drafts only. Never send, post, approve, accept, decline or delete. Email drafts are the only outbound write.

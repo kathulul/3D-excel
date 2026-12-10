@@ -39,7 +39,7 @@ Then connect **Microsoft 365** and **Zoom for Claude**, and say "set up my secon
 
 ## Use
 
-Two scheduled runs do the daily work: **morning** (approvals, boss asks and the brief, run in parallel) and **evening** (capture, wiki update when due, prep
+Two scheduled runs do the daily work: **morning** (approvals, boss asks, meeting prep and recaps, replies and nudges, run in parallel; a catch-up after time off) and **evening** (capture, wiki update when due, prep
 for tomorrow, and the review on Fridays). On demand: "prep me for…", "what did we decide on…", "what am I waiting on". The full list is in [`references/help.md`](second-brain/references/help.md).
 
 ## Layout

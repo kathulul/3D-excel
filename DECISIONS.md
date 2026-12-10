@@ -53,3 +53,11 @@ One line each: decision, then the reason after the dash.
 49. A blocked Confluence page leaves a tombstone and deletes its old snapshot and edges — PHI never lingers from an earlier version.
 50. Viewer draws at most 1,500 pages (most relied on first), opens in Teams view past that, and adds a team filter. Search reaches pages that aren't drawn. Tested at 10,000 pages: the uncapped viewer froze the browser.
 51. Teams view keeps each team's 3 strongest links — at 35 teams, all 595 links made one solid blob.
+52. Audit 4 benchmark: Karpathy-wiki skills (Astro-Han, wpzero, praneybehl), M365 brief skills (Microsoft Work Brief, mg-harness), Copilot meeting prep, AI chief-of-staff tools. Kept what fits the three verbs; added no new verb.
+53. Meeting prep had three definitions (morning, evening, ask). Now one, in meetings.md, which also covers the other end: recap drafts for meetings the user ran.
+54. Recaps are drafts to attendees, decisions then actions — every chief-of-staff tool leads with this; Zoom summaries were captured but never used.
+55. Nudges for overdue items owed to the user are now drafted. The brief example promised them; no step made them.
+56. Corrections become a Preferences line in CLAUDE.md, applied every run — the cheapest way for the brief to improve: no model, no store, one line.
+57. `brain today` flags a catch-up after 5+ days without a morning run; the brief then groups by topic, ≤30 lines. A weekend never triggers it.
+58. Rejected: inbox triage, calendar booking, auto-drafting every reply owed, vector search, a web dashboard. Each adds surface or risk without saving a leader more time than the brief already does. Karpathy-wiki authors report grep plus index holds to 50–100K tokens.
+59. A test checks every relative .md link in the skill resolves, so a renamed workflow can't silently break routing.

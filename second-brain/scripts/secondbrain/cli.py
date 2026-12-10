@@ -17,7 +17,7 @@ SKILL_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES = SKILL_DIR / "templates"
 PAGE_TYPES = {"topic": "topics", "person": "people", "project": "projects",
               "decision": "decisions", "meeting": "meetings"}
-INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS = 2, 40, 30
+INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS, AWAY_DAYS = 2, 40, 30, 5
 DUE_TOKEN = re.compile(r"\s*(?:📅|due::?)\s*\d{4}-\d{2}-\d{2}")
 
 
@@ -232,7 +232,7 @@ def cmd_context(a, root):
 def cmd_today(a, root):
     """Everything the morning brief and evening run need, in one call."""
     t = a.today
-    last = {op: wiki.last(root, op) for op in ("collect", "ingest", "review")}
+    last = {op: wiki.last(root, op) for op in ("morning", "collect", "ingest", "review")}
     pending = len(raw.pending(root))
     li = last["ingest"]
     ingest_due = pending > 0 and (not li or (t - li).days >= INGEST_EVERY_DAYS or pending >= INGEST_BACKLOG)
@@ -249,6 +249,9 @@ def cmd_today(a, root):
 
     print(f"{t:%a %d %b %Y}  vault {root}")
     print("runs: " + ", ".join(f"{op} {_ago(d, t)}" for op, d in last.items()))
+    lm = last["morning"]
+    if lm and (t - lm).days >= AWAY_DAYS:
+        print(f"catch-up: last morning {lm} ({(t - lm).days}d ago)")
     print(f"due: ingest {'yes' if ingest_due else 'no'} ({pending} pending), review {'yes' if review_due else 'no'}")
     for label, items in groups:
         if not items:

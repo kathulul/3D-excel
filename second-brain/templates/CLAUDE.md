@@ -18,6 +18,8 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 | Name | Role | Why they matter |
 |------|------|-----------------|
 
+## Preferences (the user's corrections; apply every run)
+
 ## Glossary (acronyms and code names I use)
 | Term | Meaning |
 |------|---------|

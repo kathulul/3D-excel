@@ -62,5 +62,16 @@
 | cgraph: same-title pages resolved to self; inbound counted repeats | Cross-space resolution; distinct sources |
 | cgraph: MNPI tags missing from query, path, report | Tagged everywhere |
 
+## Audit 4 (second brain vs comparable tools, resolved)
+| Finding | Fix |
+|---|---|
+| Meeting prep defined three ways | One spec: workflows/meetings.md |
+| Zoom/Teams summaries captured, no follow-up | Recap drafts for meetings the user ran |
+| Brief promised "nudge drafted"; nothing drafted it | Morning job D drafts nudges |
+| Corrections had nowhere to go; brief repeated mistakes | CLAUDE.md Preferences, applied every run |
+| After time off, a 20-line brief truncated a week | `catch-up` flag; grouped by topic, ≤30 lines |
+| No week view | Monday `This week:` line |
+| Code (graphify: 114 nodes, 8 communities, no cycles) | No change needed |
+
 ## Unverified
 - Real M365, Zoom and Confluence connectors: tested with simulated inputs only.
