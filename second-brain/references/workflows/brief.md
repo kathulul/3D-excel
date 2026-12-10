@@ -1,13 +1,20 @@
-# brief (every morning): one screen to start the day
+# brief: one phone screen
 
-1. Run `brain status`, `brain loops --overdue` and `brain people --stale 30`.
-2. **Today's calendar** (if it's live): for each meeting that matters, one line of context from the wiki (`brain context` on the attendees or project):
-   last touchpoint, open loops, and what to push for. Skip routine meetings unless an open loop is attached to them.
-3. Compose the brief at `outputs/briefs/YYYY-MM-DD.md`:
-   - **Top 3 today**: the user's call, informed by deadlines, boss asks and overdue loops
-   - **Meetings**, with prep lines
-   - **Approvals waiting** (from today's approvals output if it exists, otherwise a quick count)
-   - **Overdue**: mine | waiting on others (with a suggested nudge)
-   - **Relationships going cold**: at most 3, with a reason to reconnect
-   - **Housekeeping**: if `raw pending` is above 0 and the last ingest was 2+ days ago, suggest an ingest
-4. `brain log brief "<date>"`. Reply with the brief itself, which fits on one phone screen.
+Inputs: `brain today` (run it if the morning workflow hasn't), plus approvals, boss and calendar results if available.
+Write `outputs/briefs/<date>.md`, prepending any prep the evening run left there. The format, in this order (omit any empty section):
+
+```
+# Fri 12 Dec
+Top 3
+1. <action, owner/deadline>
+Meetings
+09:30 <meeting>: <what to push for>
+Approvals (<n>): <n> routine drafted, <n> need a look → outputs/approvals/<date>.md
+Boss asks (<n>): <ask> due <date>, <status>
+Overdue: mine <item> (<date>) · waiting <owner>: <item> (<n>d late, nudge drafted?)
+Going cold: <name> (<last contact>): <reason to reconnect>
+Housekeeping: <only if ingest or review is due>
+```
+
+The top 3 are your call: deadlines, then boss asks, then overdue items. ≤25 lines in total.
+`brain log brief "<date>"`. Reply with the brief itself.

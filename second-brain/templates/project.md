@@ -1,5 +1,6 @@
 ---
 type: project
+summary:
 status: active
 owner:
 topic:

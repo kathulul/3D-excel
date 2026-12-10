@@ -1,18 +1,18 @@
-# ingest (every other day): compile raw/ into the wiki
+# ingest: compile raw/ into the wiki
 
-1. `brain pending` lists the work. If there are more than 40 files, go through them in date order in batches. (In Claude Code you may hand batches to subagents, one per
-   responsibility area, each returning proposed page edits; you apply them so a single writer owns the wiki.)
-2. Read `wiki/index.md`, then for each raw file:
-   - **Topic, project and people pages**: update `Current state`, add a dated `Timeline` line with the source link, and update a person's `last_contact`.
-     Create missing pages with `brain new …`, and only for things likely to recur (a person who has shown up twice or more, a real project).
-   - **Decisions**: any explicit decision gets a `brain new decision "<YYYY-MM-DD> <short title>"` page, linked from its topic or project.
-   - **Commitments**: add Obsidian Tasks lines to ONE owning page (project › topic › person), never also on the meeting page. Write `- [ ] … 📅 date`
-     when it's mine and `- [ ] … @[[Owner]] 📅 date` when someone owes me (`@FirstLast` with no link if they have no page). Use only stated due dates.
-   - **Meetings** worth keeping (decisions, actions or strategy) get a page from `brain new meeting "YYYY-MM-DD <title>"`. Actions there are plain bullets that
-     link the owning page. Routine meetings only add a line to the topic timeline.
-   - **Contradictions**: strike through the old claim with the date and keep both sources. Never silently overwrite.
-   - **Sensitivity**: keep `sensitivity:` tags on derived pages (add `sensitivity: mnpi` to their frontmatter).
-3. Update `wiki/index.md` so every new page has a one-line entry under the right heading.
-4. `brain mark-ingested <files…>`, then `brain lint`. Fix every broken link and unindexed page you caused.
-5. `brain log ingest "<n> sources → <n> pages updated, <n> created, <n> decisions, <n> loops" --details "<one [[page]] per line>"`. The details are required, because review reads them.
-6. Reply: what changed in 3-6 bullets, framed as "what's new in my world", plus any contradiction or risk worth the user's attention.
+1. Run `brain pending --brief` (metadata only). Skip `relevance=low` items that don't match an active project, and mark them ingested anyway.
+2. **Large batch** (more than 25 items, and subagents are available): group the items by topic and give one subagent per group these inputs: its file list, the relevant
+   wiki page paths, and the rules below. Each returns proposed edits as `page: change` lines. You apply them: there is one writer to the wiki.
+3. **Rules for each item:**
+   - Update the owning topic, project or person page: `Current state` (rewrite it, ≤6 bullets) plus one dated `Timeline` line with the source link `[[raw/…]]`.
+     For people, also update `last_contact:` and `role:`.
+   - New page (`brain new …`) only for things likely to recur: a person seen 2+ times, a real project, an explicit decision.
+     Set `summary:` to one line of ≤12 words, because the index is built from it.
+   - Decisions: `brain new decision "YYYY-MM-DD <title>"`, linked from the topic or project.
+   - Commitments: one task line on ONE owning page. Mine: `- [ ] … 📅 date`. Owed to me: `- [ ] … @[[Owner]] 📅 date` (`@FirstLast` if they have no page).
+     Use stated dates only. Meeting pages list actions as plain bullets.
+   - Contradictions: strike through the old claim with the date and keep both sources.
+   - Copy `sensitivity:` from the raw item into every page derived from it.
+4. Run `brain mark-ingested <files…>`, `brain index` and `brain lint`. Fix what you broke.
+5. `brain log ingest "<n> sources, <n> pages updated, <n> created" --details "<one [[page]] per line>"`.
+6. Reply with "What changed" in ≤5 bullets, plus any contradiction or risk.

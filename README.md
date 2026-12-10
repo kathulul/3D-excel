@@ -24,16 +24,14 @@ for a pharma digital strategy and operations role.
 | Where | How |
 |---|---|
 | Claude Code | `cp -r second-brain ~/.claude/skills/` (or symlink it) |
-| claude.ai / Cowork / Desktop | `cd second-brain && zip -r ../second-brain.zip . -x 'tests/*'`, then go to Settings → Capabilities → Skills → Upload |
+| claude.ai / Cowork / Desktop | `./tools/build-zip.sh` (tests, then `dist/second-brain.zip`), then go to Settings → Capabilities → Skills → Upload. To roll out to a team, share the zip and [INSTALL.md](INSTALL.md). |
 
-Then connect **Microsoft 365** and **Zoom for Claude** in Settings → Connectors. A work tenant needs a one-time admin consent, and
-drafting emails needs the admin to enable write actions. Finally, tell Claude "set up my second brain".
+Then connect **Microsoft 365** and **Zoom for Claude**, and say "set up my second brain". Say "help" to see everything it does.
 
 ## Use
 
-Say *"brief me"*, *"approvals"*, *"what did my boss ask?"*, *"collect"*, *"ingest"*, *"prep me for my 1:1 with Priya"*,
-*"what did we decide on the MES vendor?"* or *"weekly review"*. For an automated daily rhythm, see
-[`references/scheduling.md`](second-brain/references/scheduling.md).
+Two scheduled runs do the daily work: **morning** (approvals, boss asks and the brief, run in parallel) and **evening** (capture, wiki update when due, prep
+for tomorrow, and the review on Fridays). On demand: "prep me for…", "what did we decide on…", "what am I waiting on". The full list is in [`references/help.md`](second-brain/references/help.md).
 
 ## Layout
 
@@ -41,11 +39,13 @@ Say *"brief me"*, *"approvals"*, *"what did my boss ask?"*, *"collect"*, *"inges
 second-brain/
   SKILL.md                  router + rules that apply to every workflow
   references/connectors.md  capability-based connector detection + fallbacks
-  references/workflows/     setup · collect · ingest · ask · approvals · boss · brief · review · graph
+  references/workflows/     setup · morning · evening · collect · ingest · ask · approvals · boss · brief · review · graph
+  references/style.md       output rules: bottom line first, no filler, no AI tells
   references/scheduling.md
   templates/                vault CLAUDE.md (schema + profile) and page templates (Obsidian-compatible)
-  scripts/brain.py          stdlib CLI: init · new · save · pending · mark-ingested · log · last · loops · people · context · lint · scan · vtt · status
-  scripts/secondbrain/      vault · raw · wiki · loops · safety · vtt · cli
+  scripts/brain.py          stdlib CLI: init · doctor · help · today · save · pending · mark-ingested · new · index · log · last · lint · loops · people · context · scan · vtt
+  scripts/secondbrain/      vault · raw · wiki · tasks · people · safety · vtt · cli
+  tools/build-zip.sh        tested release zip
   tests/                    python3 -m unittest discover -s second-brain/tests
 ```
 

@@ -1,5 +1,6 @@
 ---
 type: decision
+summary:
 date: {{date}}
 owner:
 status: decided

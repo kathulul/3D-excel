@@ -1,11 +1,11 @@
-# ask: answer like an expert in my areas
+# ask: questions, prep, waiting on
 
-1. Read `wiki/index.md` and pick the relevant pages. For a person, project or topic, also run `brain context "<Name>"`.
-2. Answer from the wiki first. Go to `raw/` only for detail the wiki lacks. Use live connectors only for things newer than the last collect
-   (check `brain last collect`), and say when you've done so.
-3. Lead with the answer (a recommendation if they asked for one), then the evidence with `[[page]]` citations. Say plainly what is unknown or stale.
-4. **Prep for a meeting or person**: who they are and what they care about, our last 3 interactions, open loops both ways
-   (`brain loops --who "<Name>"`), relevant decisions, and 2-3 suggested asks or talking points. Keep it to one screen.
-5. If the answer is a reusable synthesis (a comparison, a status roll-up, a "why did we decide X"), offer to file it as a wiki page. Karpathy's point is that
-   good answers compound. If they accept: create it and index it.
-6. `brain log query "<question, ≤10 words>"`, always: it's the user's trail of what they asked.
+1. Run `brain context "<name>"` for a person, project or topic. Otherwise read `wiki/index.md`, then only the pages you need.
+2. Answer from the wiki. Go to `raw/` only for detail it lacks. Use connectors only for things newer than `brain last collect`, and say so.
+3. Lead with the answer or recommendation, then evidence with `[[page]]` links. State what is unknown or stale in one line.
+4. **Prep for a meeting or person** (≤12 lines): who they are and what they want; the last 3 interactions; open loops both ways (`brain loops --who "<name>"`);
+   relevant decisions; 2-3 asks.
+5. **What am I waiting on**: run `brain loops --waiting --overdue`. Show a table (owner | item | due | days late) and offer nudge drafts: 2 lines each,
+   in the user's voice, as mail drafts or written to `outputs/boss/nudges-<date>.md`.
+6. If the answer is a reusable synthesis, offer to file it as a wiki page (good answers compound).
+7. `brain log query "<question, ≤10 words>"`.

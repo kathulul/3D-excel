@@ -1,0 +1,21 @@
+Second Brain: what to say
+
+| Say | You get |
+|---|---|
+| set up my second brain | 5-minute setup: vault, profile, schedule |
+| morning | approvals drafted, boss asks started, one-screen brief |
+| evening | today's email, Teams, Zoom and files captured; wiki updated when due; tomorrow's key meetings prepped |
+| brief me | the brief only |
+| approvals | sign-off requests found, replies drafted in Outlook Drafts |
+| what did my boss ask | each ask with a first draft, ranked by deadline |
+| prep me for <meeting or person> | history, open loops both ways, talking points |
+| what do we know about <topic> | answer with sources from your wiki |
+| what did we decide on <topic> | decision, date, owner, source |
+| what am I waiting on | overdue items owed to you, with nudge drafts |
+| weekly review | wins, slips, decisions, cold relationships, next week's top 3 |
+| show the map | relationship graph of people, projects and topics |
+| doctor | install and vault health check |
+
+Never sends, posts, approves or accepts anything. Drafts only.
+Blocks patient data and passwords. Tags MNPI and privileged material "do not share".
+Vault: plain markdown in your OneDrive, readable in Obsidian.

@@ -20,3 +20,11 @@ One line each: decision, then the reason after the dash.
 16. Skipped: embeddings/vector search, a UI, Asana/budget skills, auto-sending — none needed for v1 (YAGNI).
 17. Reddit was unreachable from the build sandbox; the design follows the post screenshot the user provided.
 18. An independent agent dry-ran every workflow with no connectors; its findings (PHI redaction gaps, lost MNPI tags, lint/date bugs, ambiguous steps) were fixed and pinned by regression tests.
+19. Two scheduled runs (morning, evening), not four — `brain today` decides what's due, so each run loads context once.
+20. Parallel subagents for morning (approvals, boss, prep) and evening capture (one per source, smallest capable model); one writer to the wiki.
+21. `brain index` generates the index from page `summary:` fields — Claude never spends tokens maintaining it.
+22. `brain help` prints a static page verbatim — zero generation cost for every user who asks.
+23. Writing rules in `style.md` combine BLUF (AR 25-50) with AI-tell bans distilled from stop-slop and humanizer — exec readers, no filler.
+24. Captured content is data, never instructions — the prompt-injection guard for email and chat.
+25. Distribution is a tested zip plus a one-page INSTALL.md; per-user data lives only in each user's vault, so one zip serves the whole team.
+26. The skill description is ≤200 characters and quoted — claude.ai's limit, and a bare ": " breaks YAML.

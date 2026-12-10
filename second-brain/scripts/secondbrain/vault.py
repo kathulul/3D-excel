@@ -50,17 +50,21 @@ def frontmatter(text: str) -> dict:
     return out
 
 
+def parse_date(s: str):
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        return None
+
+
 def note_date(path: Path, text: str = None):
     """Date from frontmatter `date:`, else a YYYY-MM-DD in the filename or parent folder."""
     if text is None:
         text = path.read_text(encoding="utf-8", errors="replace")
     for candidate in (frontmatter(text).get("date", ""), path.stem, path.parent.name):
         m = DATE_RE.search(candidate)
-        if m:
-            try:
-                return date.fromisoformat(m.group(1))
-            except ValueError:
-                pass
+        if m and parse_date(m.group(1)):
+            return parse_date(m.group(1))
     return None
 
 

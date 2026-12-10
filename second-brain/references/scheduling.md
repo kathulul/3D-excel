@@ -1,13 +1,14 @@
-# Scheduling the cadence
+# Scheduling
 
-| Job | When | Prompt |
+There are two scheduled tasks. `brain today` decides what's due, so the schedule never needs tuning.
+
+| Task | When | Prompt |
 |---|---|---|
-| approvals + brief | weekdays 7:15 | "second brain: run approvals, then the morning brief" |
-| collect | weekdays 18:00 | "second brain: collect" |
-| ingest | Mon/Wed/Fri 18:30 | "second brain: ingest" |
-| review | Fri 16:00 | "second brain: weekly review" |
+| Second brain: morning | weekdays 07:10 | "second brain: morning" |
+| Second brain: evening | weekdays 18:10 | "second brain: evening" |
 
-Where to set it up:
-- **Claude Cowork / Desktop**: scheduled tasks. They run with the user's connectors and local folders, so this is the best fit for M365 + OneDrive.
-- **Claude Code**: `/loop` for a session, or the desktop app's scheduled tasks. Cloud scheduled tasks can't see a OneDrive folder on the user's PC.
-- Everything is idempotent (dedupe by `--id`, an ingest manifest, log watermarks), so a missed or double run is harmless.
+- The evening run ingests when ≥2 days have passed or 40+ items are waiting, and runs the review on Fridays.
+- Create them with the scheduling tool your client has: Cowork or Desktop scheduled tasks (best: they see M365 connectors and the OneDrive vault),
+  or the Claude Code desktop app's scheduled tasks. Cloud-hosted schedules can't reach a vault on the user's PC.
+- If no scheduling tool is available, tell the user the two prompts above and the times. That's all they need.
+- Runs are idempotent (source-id dedupe, ingest manifest, log watermarks), so missed or doubled runs are harmless.

@@ -1,82 +1,158 @@
-"""`brain` command line. Deterministic vault work only; anything needing judgment stays with Claude."""
+"""`brain` command line. Deterministic vault work only; anything needing judgment stays with Claude.
+
+Output is terse by design: Claude reads it, and every line costs tokens for every user.
+"""
 import argparse
+import os
 import re
 import shutil
 import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import loops, raw, safety, vtt, wiki
-from .vault import DATE_RE, INDEX, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, vault_path
+from . import people, raw, safety, tasks, vtt, wiki
+from .vault import DATE_RE, INDEX, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, vault_path
 
-TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
+SKILL_DIR = Path(__file__).resolve().parents[2]
+TEMPLATES = SKILL_DIR / "templates"
 PAGE_TYPES = {"topic": "topics", "person": "people", "project": "projects",
               "decision": "decisions", "meeting": "meetings"}
+INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS = 2, 40, 30
 
 
-def _copy_if_absent(src: Path, dst: Path) -> bool:
-    if dst.exists():
-        return False
+def _tag(sensitivity):
+    return f"  [{sensitivity.upper()}: do not share]" if sensitivity else ""
+
+
+def _ago(d, today):
+    return f"{d} ({(today - d).days}d)" if d else "never"
+
+
+def _safe_title(title):
+    return re.sub(r'[\\/:*?"<>|#^\[\]]', "-", title).strip()
+
+
+def _new_page(root, kind, title, day):
+    """Create a wiki page from its template; returns (path, created). Never overwrites."""
+    title = _safe_title(title)
+    path = root / WIKI / PAGE_TYPES[kind] / f"{title}.md"
+    if path.exists():
+        return path, False
+    tpl = root / "_templates" / f"{kind}.md"
+    text = (tpl if tpl.exists() else TEMPLATES / f"{kind}.md").read_text(encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text.replace("{{title}}", title).replace("{{date}}", day.isoformat()), encoding="utf-8")
+    return path, True
+
+
+# --- setup -------------------------------------------------------------------------------------
+
+def cmd_init(a, root):
+    for d in [RAW, *(f"{WIKI}/{w}" for w in WIKI_DIRS), *(f"{OUTPUTS}/{o}" for o in ("approvals", "boss", "briefs"))]:
+        (root / d).mkdir(parents=True, exist_ok=True)
+    copies = [(TEMPLATES / "CLAUDE.md", root / "CLAUDE.md"), (TEMPLATES / "log.md", root / LOG),
+              *((t, root / "_templates" / t.name) for t in TEMPLATES.glob("*.md") if t.stem in PAGE_TYPES)]
+    created = [str(dst.relative_to(root)) for src, dst in copies if not dst.exists() and _copy(src, dst)]
+
+    topics = [t.strip() for t in (a.topics or "").split(";") if t.strip()]
+    schema = root / "CLAUDE.md"
+    text = schema.read_text(encoding="utf-8")
+    fills = {"name": a.name, "role": a.role, "company": a.company, "boss": a.boss,
+             "topics": "\n".join(f"- [[{_safe_title(t)}]]" for t in topics)}
+    for key, val in fills.items():
+        if val:
+            text = text.replace("{{" + key + "}}", val)
+    schema.write_text(text, encoding="utf-8")
+    for t in topics:
+        _new_page(root, "topic", t, a.today)
+    if a.boss:
+        _new_page(root, "person", a.boss, a.today)
+    wiki.build_index(root)
+    if not wiki.last(root, "setup"):
+        wiki.log(root, "setup", "vault initialised", a.today)
+    todo = sorted(set(re.findall(r"\{\{(\w+)\}\}", text)))
+    print(f"vault: {root}")
+    print(f"created: {', '.join(created) or 'nothing new'}; topics: {len(topics)}")
+    print(f"still to fill in CLAUDE.md: {', '.join(todo)}" if todo else "profile complete")
+
+
+def _copy(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dst)
     return True
 
 
-def cmd_init(a, root):
-    for d in [RAW, *(f"{WIKI}/{w}" for w in WIKI_DIRS), *(f"{OUTPUTS}/{o}" for o in ("approvals", "boss", "briefs"))]:
-        (root / d).mkdir(parents=True, exist_ok=True)
-    created = [str(dst.relative_to(root)) for src, dst in [
-        (TEMPLATES / "CLAUDE.md", root / "CLAUDE.md"),
-        (TEMPLATES / "index.md", root / INDEX),
-        (TEMPLATES / "log.md", root / LOG),
-        *((t, root / "_templates" / t.name) for t in TEMPLATES.glob("*.md") if t.stem in PAGE_TYPES),
-    ] if _copy_if_absent(src, dst)]
-    if not wiki.last(root, "setup"):
-        wiki.log(root, "setup", "vault initialised", a.today)
-    print(f"vault: {root}\ncreated: {', '.join(created) or 'nothing (already initialised)'}")
+def cmd_doctor(a, root):
+    checks = [("python >= 3.10", sys.version_info >= (3, 10), sys.version.split()[0])]
+    exists = (root / "CLAUDE.md").exists()
+    checks.append(("vault", exists, str(root) if exists else f"none at {root}: run `brain init`"))
+    if exists:
+        checks.append(("vault writable", os.access(root, os.W_OK), ""))
+        todo = sorted(set(re.findall(r"\{\{(\w+)\}\}", (root / "CLAUDE.md").read_text(encoding="utf-8"))))
+        checks.append(("profile filled", not todo, f"missing: {', '.join(todo)}" if todo else ""))
+        checks.append(("in OneDrive (backup, stays in tenant)", "onedrive" in str(root).lower(), "recommended, not required"))
+        n = sum(len(v) for v in wiki.lint(root).values())
+        checks.append(("wiki lint", n == 0, f"{n} issues: run `brain lint`" if n else ""))
+        lc = wiki.last(root, "collect")
+        checks.append(("collected in last 3 days", bool(lc and (a.today - lc).days <= 3), _ago(lc, a.today)))
+    for name, ok, note in checks:
+        print(f"{'ok ' if ok else 'FIX'}  {name}{'  ' + note if note else ''}")
+    hard = {"python >= 3.10", "vault", "vault writable"}
+    return 1 if any(not ok and name in hard for name, ok, _ in checks) else 0
 
 
-def cmd_new(a, root):
-    title = re.sub(r'[\\/:*?"<>|#^\[\]]', "-", a.title).strip()
-    path = root / WIKI / PAGE_TYPES[a.type] / f"{title}.md"
-    if path.exists():
-        print(f"exists: {path.relative_to(root)}")
-        return
-    tpl = root / "_templates" / f"{a.type}.md"
-    text = (tpl if tpl.exists() else TEMPLATES / f"{a.type}.md").read_text(encoding="utf-8")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    m = DATE_RE.search(title)  # "2026-03-04 MES vendor" -> content date is March, not today
-    day = a.date or (date.fromisoformat(m.group(1)) if m else a.today)
-    path.write_text(text.replace("{{title}}", title).replace("{{date}}", day.isoformat()), encoding="utf-8")
-    print(f"created: {path.relative_to(root)}")
+def cmd_help(a, root):
+    print((SKILL_DIR / "references" / "help.md").read_text(encoding="utf-8").strip())
 
+
+# --- capture -----------------------------------------------------------------------------------
 
 def cmd_save(a, root):
     body = Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read()
     if a.vtt:
         body = vtt.to_text(body)
-    meta = dict(a.meta)
     try:
-        path, created, flags = raw.save(root, a.source, a.title, body, a.date or a.today, a.id, meta, a.redact)
+        path, created, flags = raw.save(root, a.source, a.title, body, a.date or a.today, a.id, dict(a.meta), a.redact)
     except raw.Blocked as e:
         print(f"NOT SAVED: {e}", file=sys.stderr)
         return 2
-    note = f"  [sensitivity: {', '.join(flags)}]" if flags else ""
-    print(f"{'saved' if created else 'duplicate'}: {path.relative_to(root)}{note}")
+    print(f"{'saved' if created else 'duplicate'}: {path.relative_to(root)}{_tag(', '.join(flags))}")
 
 
 def cmd_pending(a, root):
     files = raw.pending(root)
-    print("\n".join(p.relative_to(root).as_posix() for p in files) or "nothing pending")
+    if not files:
+        print("nothing pending")
+    for p in files:
+        rel = p.relative_to(root).as_posix()
+        if not a.brief:
+            print(rel)
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        fm = frontmatter(text)
+        extras = " | ".join(f"{k}={fm[k]}" for k in ("from", "topics", "relevance", "sensitivity") if fm.get(k))
+        print(f"{rel} | {fm.get('title', '')} | {len(text)}c" + (f" | {extras}" if extras else ""))
 
 
-def cmd_mark(a, root):
+def cmd_mark_ingested(a, root):
     paths = [Path(p) if Path(p).is_absolute() else root / p for p in a.paths]
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
         print(f"not found: {', '.join(missing)}", file=sys.stderr)
         return 1
     print(f"marked {raw.mark_ingested(root, paths)} file(s) ingested")
+
+
+# --- wiki --------------------------------------------------------------------------------------
+
+def cmd_new(a, root):
+    m = DATE_RE.search(a.title)  # "2026-03-04 MES vendor" -> content date is March, not today
+    path, created = _new_page(root, a.type, a.title, a.date or (date.fromisoformat(m.group(1)) if m else a.today))
+    print(f"{'created' if created else 'exists'}: {path.relative_to(root)}")
+
+
+def cmd_index(a, root):
+    print(f"index: {wiki.build_index(root)} pages")
 
 
 def cmd_log(a, root):
@@ -89,42 +165,6 @@ def cmd_last(a, root):
     print(d.isoformat() if d else "never")
 
 
-def _tag(sensitivity):
-    return f"  [{sensitivity.upper()}: do not share]" if sensitivity else ""
-
-
-def cmd_loops(a, root):
-    tasks = [t for t in loops.open_tasks(root)
-             if (not a.mine or not t.owner) and (not a.waiting or t.owner) and (not a.overdue or t.overdue(a.today))
-             and (not a.who or loops.mentions(t, a.who))]
-    for t in tasks:
-        flag = "OVERDUE " if t.overdue(a.today) else ""
-        print(f"{flag}{t.due or '-'}  {t.owner or 'me'}  {t.text}  ({t.source}){_tag(t.sensitivity)}")
-    if not tasks:
-        print("no open loops")
-
-
-def cmd_people(a, root):
-    cutoff = a.today - timedelta(days=a.stale)
-    rows = sorted(loops.last_contact(root).items(), key=lambda kv: kv[1] or date.min)
-    for name, d in rows:
-        if not d or d < cutoff:
-            print(f"{str(d or 'never'):>10}  {name}")
-
-
-def cmd_context(a, root):
-    hits = loops.context(root, a.name)
-    for d, path, lines, tag in hits:
-        print(f"{d or '----------'}  {path}{_tag(tag)}")
-        for l in lines:
-            print(f"    {l[:160]}")
-    for t in loops.open_tasks(root):
-        if loops.mentions(t, a.name):
-            print(f"open loop: {t.text}  ({t.source}){_tag(t.sensitivity)}")
-    if not hits:
-        print(f"no wiki pages link [[{a.name}]]")
-
-
 def cmd_lint(a, root):
     problems = wiki.lint(root)
     for kind, items in problems.items():
@@ -133,6 +173,72 @@ def cmd_lint(a, root):
             print(f"  {i}")
     return 1 if any(problems.values()) else 0
 
+
+# --- read --------------------------------------------------------------------------------------
+
+def _task_line(t, today):
+    flag = "OVERDUE " if t.overdue(today) else ""
+    return f"{flag}{t.due or '-'}  {t.owner or 'me'}  {t.text}  ({t.source}){_tag(t.sensitivity)}"
+
+
+def cmd_loops(a, root):
+    found = [t for t in tasks.open_tasks(root)
+             if (not a.mine or not t.owner) and (not a.waiting or t.owner) and (not a.overdue or t.overdue(a.today))
+             and (not a.who or tasks.mentions(t, a.who))]
+    print("\n".join(_task_line(t, a.today) for t in found) or "no open loops")
+
+
+def cmd_people(a, root):
+    cutoff = a.today - timedelta(days=a.stale)
+    for name, d in sorted(people.last_contact(root).items(), key=lambda kv: kv[1] or date.min):
+        if not d or d < cutoff:
+            print(f"{str(d or 'never'):>10}  {name}")
+
+
+def cmd_context(a, root):
+    hits = people.context(root, a.name)
+    for d, path, lines, tag in hits:
+        print(f"{d or '----------'}  {path}{_tag(tag)}")
+        for l in lines:
+            print(f"    {l[:160]}")
+    for t in tasks.open_tasks(root):
+        if tasks.mentions(t, a.name):
+            print(f"open loop: {t.text}  ({t.source}){_tag(t.sensitivity)}")
+    if not hits:
+        print(f"no wiki pages link [[{a.name}]]")
+
+
+def cmd_today(a, root):
+    """Everything the morning brief and evening run need, in one call."""
+    t = a.today
+    last = {op: wiki.last(root, op) for op in ("collect", "ingest", "review")}
+    pending = len(raw.pending(root))
+    li = last["ingest"]
+    ingest_due = pending > 0 and (not li or (t - li).days >= INGEST_EVERY_DAYS or pending >= INGEST_BACKLOG)
+    lr = last["review"]
+    review_due = t.weekday() >= 4 and (not lr or (t - lr).days >= 6)
+    open_ = tasks.open_tasks(root)
+    mine = [x for x in open_ if not x.owner]
+    groups = [
+        ("my overdue", [x for x in mine if x.overdue(t)]),
+        ("mine due in 7d", [x for x in mine if x.due and t <= x.due <= t + timedelta(days=7)]),
+        ("waiting overdue", [x for x in open_ if x.owner and x.overdue(t)]),
+    ]
+    cold = sorted(((n, d) for n, d in people.last_contact(root).items() if not d or (t - d).days > COLD_DAYS),
+                  key=lambda kv: kv[1] or date.min)
+
+    print(f"{t:%a %d %b %Y}  vault {root}")
+    print("runs: " + ", ".join(f"{op} {_ago(d, t)}" for op, d in last.items()))
+    print(f"due: ingest {'yes' if ingest_due else 'no'} ({pending} pending), review {'yes' if review_due else 'no'}")
+    for label, items in groups:
+        print(f"{label} ({len(items)})")
+        for x in items:
+            print(f"  {_task_line(x, t)}")
+    print(f"cold >{COLD_DAYS}d ({len(cold)}): " + ", ".join(f"{n} ({d or 'never'})" for n, d in cold[:5]))
+    print(f"lint: {sum(len(v) for v in wiki.lint(root).values())}")
+
+
+# --- utilities ---------------------------------------------------------------------------------
 
 def cmd_scan(a, root):
     found = safety.scan(Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read())
@@ -147,22 +253,6 @@ def cmd_vtt(a, root):
     print(vtt.to_text(Path(a.file).read_text(encoding="utf-8")))
 
 
-def cmd_status(a, root):
-    """One-screen health check used at the start of brief/collect/ingest."""
-    lc, li = wiki.last(root, "collect"), wiki.last(root, "ingest")
-    tasks = loops.open_tasks(root)
-    stale = [n for n, d in loops.last_contact(root).items() if not d or d < a.today - timedelta(days=30)]
-    ago = lambda d: f"{d} ({(a.today - d).days}d ago)" if d else "never"
-    print(f"vault:            {root}")
-    print(f"last collect:     {ago(lc)}")
-    print(f"last ingest:      {ago(li)}")
-    print(f"raw pending:      {len(raw.pending(root))}")
-    print(f"my overdue:       {sum(1 for t in tasks if not t.owner and t.overdue(a.today))}")
-    print(f"waiting overdue:  {sum(1 for t in tasks if t.owner and t.overdue(a.today))}")
-    print(f"people >30d:      {len(stale)}")
-    print(f"lint issues:      {sum(len(v) for v in wiki.lint(root).values())}")
-
-
 def _kv(s):
     key, sep, val = s.partition("=")
     if not sep or not key.strip():
@@ -171,7 +261,7 @@ def _kv(s):
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="brain", description=__doc__)
+    p = argparse.ArgumentParser(prog="brain", description="Second Brain vault tool. Run `brain help` for capabilities.")
     p.add_argument("--vault", help="vault folder (default: $SECOND_BRAIN_DIR or ~/SecondBrain)")
     p.add_argument("--today", type=date.fromisoformat, default=date.today(), help=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -181,51 +271,65 @@ def build_parser():
         s.set_defaults(fn=fn)
         return s
 
-    add("init", cmd_init, "create the vault skeleton (never overwrites)")
-    s = add("new", cmd_new, "create a wiki page from a template")
-    s.add_argument("type", choices=PAGE_TYPES)
-    s.add_argument("title")
-    s.add_argument("--date", type=date.fromisoformat, help="content date (default: date in title, else today)")
+    s = add("init", cmd_init, "create or complete the vault (never overwrites pages)")
+    for flag in ("name", "role", "company", "boss"):
+        s.add_argument(f"--{flag}")
+    s.add_argument("--topics", help='responsibility areas, ";"-separated')
+    add("doctor", cmd_doctor, "install and vault health check")
+    add("help", cmd_help, "what you can ask for")
+
     s = add("save", cmd_save, "capture a source into raw/ (body on stdin or --file)")
-    s.add_argument("--source", required=True, help="email | teams | zoom | doc | note ...")
+    s.add_argument("--source", required=True, help="email | teams | zoom | teams-meeting | doc | note")
     s.add_argument("--title", required=True)
     s.add_argument("--date", type=date.fromisoformat)
     s.add_argument("--id", default="", help="stable source id (message id, meeting uuid) for dedupe")
     s.add_argument("--meta", action="append", default=[], type=_kv, help="extra frontmatter key=value")
     s.add_argument("--file")
     s.add_argument("--vtt", action="store_true", help="body is a .vtt transcript; flatten it")
-    s.add_argument("--redact", action="store_true", help="mask blocked data instead of refusing")
-    add("pending", cmd_pending, "raw files not yet ingested")
-    s = add("mark-ingested", cmd_mark, "record raw files as compiled into the wiki")
+    s.add_argument("--redact", action="store_true", help="user-approved only: mask blocked data instead of refusing")
+    s = add("pending", cmd_pending, "raw files not yet ingested")
+    s.add_argument("--brief", action="store_true", help="one line per file: title, size, sender, topics (no bodies)")
+    s = add("mark-ingested", cmd_mark_ingested, "record raw files as compiled into the wiki")
     s.add_argument("paths", nargs="+")
+
+    s = add("new", cmd_new, "create a wiki page from a template")
+    s.add_argument("type", choices=PAGE_TYPES)
+    s.add_argument("title")
+    s.add_argument("--date", type=date.fromisoformat, help="content date (default: date in title, else today)")
+    add("index", cmd_index, "regenerate wiki/index.md from page summaries")
     s = add("log", cmd_log, "append to wiki/log.md")
     s.add_argument("op")
     s.add_argument("title")
     s.add_argument("--details", default="")
     s = add("last", cmd_last, "date of the last log entry for an op")
     s.add_argument("op")
+    add("lint", cmd_lint, "broken links, orphans, pages missing from index")
+
+    add("today", cmd_today, "one call: runs due, overdue, due soon, waiting, cold contacts")
     s = add("loops", cmd_loops, "open tasks across the wiki")
     s.add_argument("--mine", action="store_true")
     s.add_argument("--waiting", action="store_true", help="only tasks owned by others")
     s.add_argument("--overdue", action="store_true")
     s.add_argument("--who", help="only loops that name this person (owner or text)")
     s = add("people", cmd_people, "people not contacted recently")
-    s.add_argument("--stale", type=int, default=30, help="days (default 30)")
+    s.add_argument("--stale", type=int, default=COLD_DAYS, help=f"days (default {COLD_DAYS})")
     s = add("context", cmd_context, "everything the wiki links to a person/project/topic")
     s.add_argument("name")
-    add("lint", cmd_lint, "broken links, orphans, pages missing from index")
+
     s = add("scan", cmd_scan, "safety scan text (stdin or --file)")
     s.add_argument("--file")
     s = add("vtt", cmd_vtt, "flatten a .vtt transcript")
     s.add_argument("file")
-    add("status", cmd_status, "one-screen health check")
     return p
+
+
+NO_VAULT_NEEDED = {"init", "doctor", "help", "scan", "vtt"}
 
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     root = vault_path(a.vault)
-    if a.cmd not in ("init", "scan", "vtt") and not (root / "CLAUDE.md").exists():
+    if a.cmd not in NO_VAULT_NEEDED and not (root / "CLAUDE.md").exists():
         print(f"no vault at {root}; run `brain init` first", file=sys.stderr)
         return 1
     try:

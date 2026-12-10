@@ -4,6 +4,7 @@ This folder is my "work me": a Karpathy-style LLM wiki. Claude maintains it; I r
 Claude: read this file first, every session. Keep it under ~120 lines; push detail into wiki pages.
 
 ## Me
+- Name: {{name}}
 - Role: {{role}}
 - Company context: {{company}} (pharma; regulated industry — see Guardrails)
 - Manager ("boss"): [[{{boss}}]]

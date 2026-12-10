@@ -1,11 +1,16 @@
-# setup (once, about 10 minutes)
+# setup (5 minutes; also "doctor")
 
-1. Ask where the vault should live. Recommend a folder inside the user's **OneDrive for Business** sync folder: it stays inside the
-   company boundary, gets backed up and syncs across devices. Then `export SECOND_BRAIN_DIR=<path>` (or pass `--vault`) and run `brain init`.
-2. Interview the user in **one message** with at most 6 questions, offering defaults they can accept:
-   role and remit; boss's name; 3-7 responsibility areas (the capture filter); top 10-20 people; acronyms and code names; anything never to capture.
-3. **Bootstrap from connectors**, if they're live (see `../connectors.md`). Skim the last 14 days of sent mail, calendar and Teams to propose
-   people (by frequency), projects and topic names. Show the proposals and let the user strike items out. Don't capture anything yet.
-4. Fill in `CLAUDE.md` (replace every `{{…}}`). Create pages with `brain new topic|person|project "<Title>"` and list each in `wiki/index.md`.
-5. Offer to schedule collect, approvals, brief and ingest (`../scheduling.md`), and suggest opening the vault in Obsidian.
-6. `brain log setup "<n> topics, <n> people, <n> projects"`.
+"doctor": run `brain doctor`, show the FIX lines with how to fix each, then stop.
+
+1. **Ask once, in one message**, offering defaults the user can accept:
+   - Vault location. Default: `<OneDrive for Business>/SecondBrain` (stays in the tenant, backed up). Fall back to `~/SecondBrain`.
+   - Name, role, company, boss.
+   - 3-7 responsibility areas. These are the capture filter.
+   - Anything never to capture (people, projects, keywords).
+2. **One call**: `brain --vault "<path>" init --name "…" --role "…" --company "…" --boss "…" --topics "A; B; C"`.
+   Tell the user to set `SECOND_BRAIN_DIR=<path>` permanently, or note the path in their Claude project instructions.
+3. **Bootstrap** (only if connectors are live): scan 14 days of sent mail, calendar and Teams. Propose the top 15 people (by interaction count, with role) and
+   up to 10 projects as one table. The user strikes items out. Create the kept ones with `brain new person|project "…"`, put a one-line `summary:`/`role:` in each,
+   and fill CLAUDE.md's Key people table. Capture nothing yet.
+4. **Schedule**: offer the 2 scheduled tasks in `../scheduling.md` and create them with the user's OK.
+5. Run `brain index` and `brain doctor`. Reply in at most 5 lines: vault path, topics, people, schedule, "say help any time".

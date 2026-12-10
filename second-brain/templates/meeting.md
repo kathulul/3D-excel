@@ -1,5 +1,6 @@
 ---
 type: meeting
+summary:
 date: {{date}}
 attendees:
 ---

@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from secondbrain import loops, raw, safety, vtt, wiki  # noqa: E402
+from secondbrain import people, raw, safety, tasks, vtt, wiki  # noqa: E402
 from secondbrain.cli import main  # noqa: E402
 
 TODAY = "2026-12-10"
@@ -25,7 +25,9 @@ def run(vault, *args, stdin=""):
     return code, out.getvalue(), err.getvalue()
 
 
-class VaultFlow(unittest.TestCase):
+class VaultCase(unittest.TestCase):
+    """Fresh initialised vault per test."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.v = Path(self.tmp.name) / "brain"
@@ -34,6 +36,8 @@ class VaultFlow(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+class VaultFlow(VaultCase):
     def test_init_is_idempotent_and_never_overwrites(self):
         (self.v / "CLAUDE.md").write_text("mine")
         code, out, _ = run(self.v, "init")
@@ -42,7 +46,7 @@ class VaultFlow(unittest.TestCase):
         self.assertEqual(wiki.last(self.v, "setup"), date(2026, 12, 10))
 
     def test_commands_require_a_vault(self):
-        code, _, err = run(Path(self.tmp.name) / "nope", "status")
+        code, _, err = run(Path(self.tmp.name) / "nope", "today")
         self.assertEqual(code, 1)
         self.assertIn("brain init", err)
 
@@ -77,7 +81,7 @@ class VaultFlow(unittest.TestCase):
     def test_mnpi_is_saved_but_tagged(self):
         code, out, _ = run(self.v, "save", "--source", "teams", "--title", "Readout",
                            stdin="Topline results land Thursday, keep tight.")
-        self.assertIn("sensitivity: mnpi", out)
+        self.assertIn("[MNPI: do not share]", out)
         self.assertIn('sensitivity: "mnpi"', raw.pending(self.v)[0].read_text())
 
     def test_new_page_loops_people_context_lint(self):
@@ -95,13 +99,13 @@ class VaultFlow(unittest.TestCase):
             "- [ ] Vendor shortlist @[[Jane Doe]] 📅 2026-12-20\n"
             "- [x] Done thing 📅 2026-11-01\n")
 
-        tasks = loops.open_tasks(self.v)
-        self.assertEqual([(t.owner, str(t.due)) for t in tasks], [("", "2026-12-01"), ("Jane Doe", "2026-12-20")])
+        found = tasks.open_tasks(self.v)
+        self.assertEqual([(t.owner, str(t.due)) for t in found], [("", "2026-12-01"), ("Jane Doe", "2026-12-20")])
         self.assertIn("OVERDUE", run(self.v, "loops", "--mine", "--overdue")[1])
         self.assertNotIn("Vendor", run(self.v, "loops", "--mine")[1])
         self.assertIn("Vendor", run(self.v, "loops", "--waiting")[1])
 
-        self.assertEqual(loops.last_contact(self.v)["Jane Doe"], date(2026, 12, 8))  # meeting beats frontmatter
+        self.assertEqual(people.last_contact(self.v)["Jane Doe"], date(2026, 12, 8))  # meeting beats frontmatter
         stale = run(self.v, "people")[1]
         self.assertIn("Old Contact", stale)
         self.assertNotIn("Jane Doe", stale)
@@ -116,14 +120,14 @@ class VaultFlow(unittest.TestCase):
         self.assertIn("orphans: 2", out)  # meeting page + Old Contact: nothing links to them
         self.assertIn("unindexed: 3", out)
 
-    def test_log_and_status(self):
+    def test_log_and_today(self):
         run(self.v, "log", "collect", "12 items", "--details", "- email: 10\n- teams: 2")
         self.assertEqual(run(self.v, "last", "collect")[1].strip(), TODAY)
         self.assertEqual(run(self.v, "last", "ingest")[1].strip(), "never")
         self.assertIn("## [2026-12-10] collect | 12 items\n\n- email: 10", (self.v / "wiki/log.md").read_text())
-        out = run(self.v, "status")[1]
-        self.assertIn("last collect:     2026-12-10 (0d ago)", out)
-        self.assertIn("last ingest:      never", out)
+        out = run(self.v, "today")[1]
+        self.assertIn("runs: collect 2026-12-10 (0d), ingest never, review never", out)
+        self.assertIn("due: ingest no (0 pending), review no", out)  # 2026-12-10 is a Thursday
 
 
 class Pure(unittest.TestCase):
@@ -145,7 +149,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(vtt.to_text(teams), "Ana Ruiz: Ship it")
 
 
-class Regressions(VaultFlow):
+class Regressions(VaultCase):
     """Bugs found by the end-to-end QA dry run."""
 
     def test_redact_masks_whole_phi_values(self):
@@ -186,9 +190,7 @@ class Regressions(VaultFlow):
             run(self.v, "new", kind, f"Sample {kind}")
         run(self.v, "save", "--source", "email", "--title", "Budget", stdin="ok")
         raw_rel = run(self.v, "pending")[1].strip().removesuffix(".md")
-        idx = self.v / "wiki/index.md"
-        idx.write_text(idx.read_text() + "".join(f"- [[Sample {k}]]\n" for k in
-                       ("topic", "person", "project", "decision", "meeting")))
+        self.assertEqual(run(self.v, "index")[1].strip(), "index: 5 pages")
         t = self.v / "wiki/topics/Sample topic.md"
         t.write_text(t.read_text() + f"\nSee [[{raw_rel}]] and [[decisions/Sample decision]].\n")
         code, out, _ = run(self.v, "lint")
@@ -205,7 +207,7 @@ class Regressions(VaultFlow):
 
     def test_email_address_is_not_an_owner(self):
         (self.v / "wiki/topics/T.md").write_text("- [ ] Email lena.vogt@halcyon.example the deck\n- [ ] Draft @Lena\n")
-        self.assertEqual({t.text.split()[0]: t.owner for t in loops.open_tasks(self.v)}, {"Email": "", "Draft": "Lena"})
+        self.assertEqual({t.text.split()[0]: t.owner for t in tasks.open_tasks(self.v)}, {"Email": "", "Draft": "Lena"})
 
     def test_bad_input_fails_cleanly(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -219,6 +221,76 @@ class Regressions(VaultFlow):
         src = ("WEBVTT\n\nNOTE\nsecret speaker notes\nmore\n\n00:00:01.000 --> 00:00:02.000\n"
                "<v.loud Ana Ruiz><c>Ship</c> it</v>\n")
         self.assertEqual(vtt.to_text(src), "Ana Ruiz: Ship it")
+
+
+
+class Packaging(unittest.TestCase):
+    def test_skill_frontmatter_meets_claude_ai_limits(self):
+        skill = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text()
+        head = skill.split("---")[1]
+        self.assertIn("name: second-brain", head)  # must match the folder name
+        desc = head.split("description:", 1)[1].strip()
+        self.assertTrue(desc.startswith('"') and desc.endswith('"'), "quote it: a bare ': ' breaks YAML")
+        self.assertLessEqual(len(desc.strip('"')), 200)
+
+
+class V2(VaultCase):
+    """Setup, help, doctor, index, today, pending --brief."""
+
+    def test_init_flags_fill_profile_and_create_topics(self):
+        code, out, _ = run(self.v, "init", "--name", "Kim Lee", "--role", "VP Digital Ops", "--company", "Acme Pharma",
+                           "--boss", "Priya Raman", "--topics", "AI Governance; Clinical Data Platform")
+        self.assertIn("profile complete", out)
+        schema = (self.v / "CLAUDE.md").read_text()
+        self.assertNotIn("{{", schema)
+        self.assertIn("- [[AI Governance]]", schema)
+        for page in ("topics/AI Governance.md", "topics/Clinical Data Platform.md", "people/Priya Raman.md"):
+            self.assertTrue((self.v / "wiki" / page).exists(), page)
+        self.assertIn("[[Priya Raman]]", (self.v / "wiki/index.md").read_text())
+        self.assertIn("broken: 0", run(self.v, "lint")[1])
+
+    def test_partial_init_reports_missing_fields_and_doctor_flags_them(self):
+        self.assertIn("still to fill in CLAUDE.md: boss, company, name, role, topics", run(self.v, "init", "--topics", "")[1])
+        code, out, _ = run(self.v, "doctor")
+        self.assertEqual(code, 0)  # soft issues only
+        self.assertIn("FIX  profile filled  missing: boss", out)
+        self.assertIn("ok   vault writable", out)
+        code, out, _ = run(Path(self.tmp.name) / "none", "doctor")
+        self.assertEqual(code, 1)
+        self.assertIn("run `brain init`", out)
+
+    def test_help_needs_no_vault(self):
+        code, out, _ = run(Path(self.tmp.name) / "none", "help")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("Second Brain: what to say"))
+
+    def test_index_uses_summaries_newest_decisions_first(self):
+        run(self.v, "new", "decision", "2026-01-05 Old call")
+        run(self.v, "new", "decision", "2026-11-05 New call")
+        p = self.v / "wiki/decisions/2026-11-05 New call.md"
+        p.write_text(p.read_text().replace("summary:", "summary: Pick vendor B for MES"))
+        run(self.v, "index")
+        idx = (self.v / "wiki/index.md").read_text()
+        self.assertIn("- [[2026-11-05 New call]]: Pick vendor B for MES", idx)
+        self.assertLess(idx.index("New call"), idx.index("Old call"))
+
+    def test_today_due_logic_and_groups(self):
+        (self.v / "wiki/topics/T.md").write_text("- [ ] Late 📅 2026-12-01\n- [ ] Soon 📅 2026-12-15\n- [ ] Theirs @Bo 📅 2026-12-02\n")
+        run(self.v, "save", "--source", "email", "--title", "x", stdin="y")
+        out = run(self.v, "--today", "2026-12-11", "today")[1]  # Friday, never ingested or reviewed
+        self.assertIn("due: ingest yes (1 pending), review yes", out)
+        self.assertIn("my overdue (1)", out)
+        self.assertIn("mine due in 7d (1)", out)
+        self.assertIn("waiting overdue (1)", out)
+        run(self.v, "log", "ingest", "x")
+        self.assertIn("due: ingest no", run(self.v, "today")[1])
+
+    def test_pending_brief_shows_metadata_not_body(self):
+        run(self.v, "save", "--source", "email", "--title", "Budget ask", "--meta", "from=CFO", stdin="SECRET BODY TEXT")
+        out = run(self.v, "pending", "--brief")[1]
+        self.assertIn("| Budget ask |", out)
+        self.assertIn("from=CFO", out)
+        self.assertNotIn("SECRET BODY", out)
 
 
 if __name__ == "__main__":
