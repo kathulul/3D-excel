@@ -1,0 +1,21 @@
+# Decisions
+
+One line each: decision, then the reason after the dash.
+
+1. Karpathy LLM-wiki (raw → wiki → schema), not RAG/embeddings — the source post uses it, and it holds up at exec scale (hundreds of pages) with no infra.
+2. Plain markdown + Obsidian conventions (`[[links]]`, Tasks syntax, `_templates/`) — readable without Claude, no lock-in.
+3. Connectors are detected by capability at runtime, never hard-wired — tool names differ between claude.ai, Cowork and Claude Code, and they change.
+4. Every workflow has a no-connector fallback (paste, file, .vtt) — admin consent for M365 writes is often pending in pharma IT.
+5. Python stdlib only, 3.10+ — nothing to install on a locked-down corporate laptop.
+6. Scripts do the deterministic work; Claude does the judgment — cheaper, testable, and consistent across runs.
+7. The safety scan sits at the single write path (`brain save`): PHI/credentials are blocked, MNPI/privilege tagged — a pharma trust boundary; the regexes are a backstop, not DLP.
+8. Read-only toward the world; the only write is an email draft — mirrors the source post ("places it in my drafts folder").
+9. Approvals inside systems (Ariba, Concur, Veeva, DocuSign) get a link and a reminder, not a fake approval — an email can't legally sign off there.
+10. Vault default `~/SecondBrain`, recommended inside OneDrive for Business — keeps data inside the company tenant and backed up.
+11. Dedupe by source id, keep an ingest manifest, and use the log as the watermark — scheduled runs are idempotent; a missed or double run is harmless.
+12. Capture summaries, not full transcripts or docs — data minimisation, and the wiki stays high-signal.
+13. Not a GxP or system-of-record tool, and that's stated in the vault schema — avoids accidental validation scope.
+14. Graphify runs on `wiki/` only, as an on-demand map — it adds communities and bridges that Obsidian's graph lacks; raw/ stays out.
+15. Single writer to the wiki even when subagents help with ingest — avoids conflicting edits to shared pages.
+16. Skipped: embeddings/vector search, a UI, Asana/budget skills, auto-sending — none needed for v1 (YAGNI).
+17. Reddit was unreachable from the build sandbox; the design follows the post screenshot the user provided.
