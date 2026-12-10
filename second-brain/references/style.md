@@ -1,4 +1,6 @@
-# Output style (all briefs, drafts, reports, wiki pages, HTML)
+# Output style (all briefs, drafts, reports, wiki pages)
+
+For HTML or artifacts, also read `style-html.md`.
 
 Readers are executives. Every word costs their time. If a word carries no information, delete it.
 
@@ -24,11 +26,6 @@ Readers are executives. Every word costs their time. If a word carries no inform
 - Uncertainty, stated once and plainly: "Unconfirmed: go-live date (last stated 3 Nov)."
 - Sources as links after the fact they support.
 - What the reader must do, with the deadline, at the top.
-
-## HTML and artifacts
-- Plain layout: title, content. No hero banners, gradient cards, badges, pill tags, decorative icons, "AI-generated" labels or footers.
-- System font, one accent colour at most, high contrast, prints cleanly on one page where possible.
-- Tables over cards. Static over interactive unless interaction saves the reader time.
 
 ## Self-check before output
 1. Can the first line stand alone? If not, rewrite it.

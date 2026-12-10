@@ -28,5 +28,28 @@
 - [x] 10 injection rule
 - [x] 7 build-zip + INSTALL.md
 - [x] tests for all new commands
-- [ ] independent agent audit on a fresh vault; fix findings
+- [x] independent agent audit on a fresh vault; fix findings (see v2 audit below)
 - [ ] final verification: tests, lint, zip install dry run; commit and push
+
+## v2 audit (independent agent): resolved
+| Sev | Finding | Fix |
+|---|---|---|
+| Critical | Stale zip with invalid YAML and graphify cache | Rebuilt; quoted description; `*graphify-out*` excluded; packaging test |
+| Critical | Vault path not persisted, so scheduled runs fell into setup | `init` writes `~/.second-brain`; `vault_path` reads it |
+| Critical | PHI passed via `--meta` and `--id` | Scan covers title, body, id and all meta; redaction too |
+| Critical | Clinops text and PO numbers blocked | ID token needs a digit; card rule keyword-anchored |
+| High | Prep displaced the brief's first line | Prep goes to `<date> prep.md`, linked from the brief |
+| High | Empty capture poisoned dedupe | Empty body refused |
+| High | 32-bit dedupe hash | 64-bit |
+| High | Teams VTT cue ids leaked into transcripts | Skipped |
+| Medium | Template and ingest section names diverged | Aligned on `Current state` and `Timeline` |
+| Medium | No requester convention; page-level MNPI spread | `(from [[Name]])`; MNPI on separate `(MNPI)` pages |
+| Medium | Invalid JQL; ask.md contradiction; grep/tail not on Windows | Fixed JQL; one source order; `brain recent` |
+| Medium | `init --topics` re-run ignored; `context` noise; empty titles | Appends topics; skips index/log, includes page; rejects bad titles |
+| Low | `today` verbose; `scan` echoed PHI; doctor alarmed | Terse lines; no excerpt; soft checks show as `note` |
+| Tokens | connectors.md and style.md loaded in full every run | Fallbacks and HTML rules split into on-demand files; SKILL.md output section cut to a pointer |
+| Value | Gaps found | Added reply-owed list, milestone countdown, pre-read digests, 1:1 packs, delegation hand-offs |
+
+## Remaining (for the 8:30 resume)
+- [ ] Final independent audit: zip install, simulated day incl. Jira/Confluence fallbacks, brief vs style.md; fix findings
+- [ ] Commit, push, concise report to user

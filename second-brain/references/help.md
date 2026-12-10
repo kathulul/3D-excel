@@ -3,7 +3,7 @@ Second Brain: what to say
 | Say | You get |
 |---|---|
 | set up my second brain | 5-minute setup: vault, profile, schedule |
-| morning | approvals drafted, boss asks started, one-screen brief |
+| morning | approvals drafted, boss asks started, replies you owe, milestone countdown, one-screen brief |
 | evening | today's email, Teams, Zoom, files, Jira and Confluence captured; wiki updated when due; tomorrow's key meetings prepped |
 | brief me | the brief only |
 | approvals | sign-off requests found, replies drafted in Outlook Drafts |
@@ -13,6 +13,7 @@ Second Brain: what to say
 | portfolio status <area> | Jira epics across teams: owner, status, due, what's overdue or blocked |
 | what did we decide on <topic> | decision, date, owner, source |
 | what am I waiting on | overdue items owed to you, with nudge drafts |
+| 1:1 pack <person> | their asks, your asks, decisions, talking points |
 | weekly review | wins, slips, decisions, cold relationships, next week's top 3 |
 | show the map | relationship graph of people, projects and topics |
 | doctor | install and vault health check |

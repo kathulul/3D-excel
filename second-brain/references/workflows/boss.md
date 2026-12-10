@@ -9,5 +9,6 @@
    - "Find out X": what the wiki knows, the gaps, and who to ask.
    - Reply: a mail draft.
    Mark missing data as `[NEED: …]`. Never fabricate numbers.
-4. Add each open ask as a task on its topic or project page: `- [ ] <ask> (boss) 📅 date`.
-5. `brain log boss "<n> asks: <n> drafted, <n> need input"`. Return them ranked by deadline, then effort: ask | done | left for you.
+4. **Delegate**: if an ask fits a direct report better (their people page shows they own the area), say who and draft a ≤4-line hand-off: the ask, the deadline, and what "done" means.
+5. Add each open ask as a task on its topic or project page: `- [ ] <ask> (boss) 📅 date`.
+6. `brain log boss "<n> asks: <n> drafted, <n> need input"`. Return them ranked by deadline, then effort: ask | done | left for you.

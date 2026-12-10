@@ -14,5 +14,5 @@ last_contact:
 ## Commitments
 <!-- tasks that belong to no project: owed to me: checkbox + @owner + due; owed by me: checkbox + due -->
 
-## Interaction history
+## Timeline
 <!-- - YYYY-MM-DD — one line (source link) -->

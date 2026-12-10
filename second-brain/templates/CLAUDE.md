@@ -18,6 +18,10 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 | Area | Jira (projects or JQL) | Confluence spaces |
 |------|------------------------|-------------------|
 
+## Milestones (readouts, submissions, PDUFA, go-lives; `brain today` counts down 90 days)
+| Milestone | Date | Owner |
+|-----------|------|-------|
+
 ## Key people (hot cache: top ~20; full list lives in wiki/people/)
 | Name | Role | Why they matter |
 |------|------|-----------------|
@@ -37,6 +41,8 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 - Every factual claim cites its source: `([[raw/2026-12-10/email-q1-budget-1a2b3c4d]])` or a wiki page (path links resolve; lint checks them).
 - Superseded facts are struck through with the date, not deleted: `~~Go-live Q1~~ → Q2 (2026-12-10)`.
 - Tasks use Obsidian Tasks syntax: `- [ ] action @[[Owner]] 📅 YYYY-MM-DD` (`@FirstLast` if they have no page). No owner = mine.
+- Who asked for my task goes in `(from [[Name]])`, never `@Name` (that means they owe it).
+- MNPI or privileged facts live on their own page (`<Topic> (MNPI).md`, `sensitivity: mnpi`), never mixed into a normal page.
 - Each task lives on ONE page (its project/topic/person), never also on the meeting page.
 - People pages keep `last_contact: YYYY-MM-DD` in frontmatter, updated on ingest.
 - Decisions get their own page: context, options, decision, owner, date, source.

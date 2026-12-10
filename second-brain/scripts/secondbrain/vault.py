@@ -14,8 +14,17 @@ LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 
 
+def pointer() -> Path:
+    """~/.second-brain holds the vault path, so scheduled runs find it without env vars."""
+    return Path.home() / ".second-brain"
+
+
 def vault_path(arg=None) -> Path:
-    return Path(arg or os.environ.get("SECOND_BRAIN_DIR") or Path.home() / "SecondBrain").expanduser()
+    if arg or os.environ.get("SECOND_BRAIN_DIR"):
+        return Path(arg or os.environ["SECOND_BRAIN_DIR"]).expanduser()
+    p = pointer()
+    saved = p.read_text(encoding="utf-8").strip() if p.is_file() else ""
+    return Path(saved).expanduser() if saved else Path.home() / "SecondBrain"
 
 
 def notes(root: Path):

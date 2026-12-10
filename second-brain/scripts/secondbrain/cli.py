@@ -11,13 +11,14 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import people, raw, safety, tasks, vtt, wiki
-from .vault import DATE_RE, INDEX, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, vault_path
+from .vault import DATE_RE, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, frontmatter, parse_date, pointer, vault_path
 
 SKILL_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES = SKILL_DIR / "templates"
 PAGE_TYPES = {"topic": "topics", "person": "people", "project": "projects",
               "decision": "decisions", "meeting": "meetings"}
-INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS = 2, 40, 30
+INGEST_EVERY_DAYS, INGEST_BACKLOG, COLD_DAYS, MILESTONE_DAYS = 2, 40, 30, 90
+DUE_TOKEN = re.compile(r"\s*(?:📅|due::?)\s*\d{4}-\d{2}-\d{2}")
 
 
 def _tag(sensitivity):
@@ -29,7 +30,10 @@ def _ago(d, today):
 
 
 def _safe_title(title):
-    return re.sub(r'[\\/:*?"<>|#^\[\]]', "-", title).strip()
+    clean = re.sub(r'[\\/:*?"<>|#^\[\]]', "-", title).strip().strip(".")
+    if not clean:
+        raise ValueError(f"unusable title: {title!r}")
+    return clean
 
 
 def _new_page(root, kind, title, day):
@@ -54,15 +58,20 @@ def cmd_init(a, root):
               *((t, root / "_templates" / t.name) for t in TEMPLATES.glob("*.md") if t.stem in PAGE_TYPES)]
     created = [str(dst.relative_to(root)) for src, dst in copies if not dst.exists() and _copy(src, dst)]
 
-    topics = [t.strip() for t in (a.topics or "").split(";") if t.strip()]
+    topics = [_safe_title(t) for t in (a.topics or "").split(";") if t.strip()]
     schema = root / "CLAUDE.md"
     text = schema.read_text(encoding="utf-8")
-    fills = {"name": a.name, "role": a.role, "company": a.company, "boss": a.boss,
-             "topics": "\n".join(f"- [[{_safe_title(t)}]]" for t in topics)}
-    for key, val in fills.items():
-        if val:
-            text = text.replace("{{" + key + "}}", val)
+    for key in ("name", "role", "company", "boss"):
+        if getattr(a, key):
+            text = text.replace("{{" + key + "}}", getattr(a, key))
+    new_topics = [t for t in topics if f"[[{t}]]" not in text]
+    if new_topics:
+        bullets = "\n".join(f"- [[{t}]]" for t in new_topics)
+        # first run fills the placeholder; later runs append under the same heading
+        text = text.replace("{{topics}}", bullets) if "{{topics}}" in text else \
+            re.sub(r"(## Responsibility areas[^\n]*\n(?:[^#\n][^\n]*\n)*)", lambda m: m.group(1).rstrip("\n") + "\n" + bullets + "\n", text, 1)
     schema.write_text(text, encoding="utf-8")
+    pointer().write_text(str(root.resolve()), encoding="utf-8")
     for t in topics:
         _new_page(root, "topic", t, a.today)
     if a.boss:
@@ -71,7 +80,7 @@ def cmd_init(a, root):
     if not wiki.last(root, "setup"):
         wiki.log(root, "setup", "vault initialised", a.today)
     todo = sorted(set(re.findall(r"\{\{(\w+)\}\}", text)))
-    print(f"vault: {root}")
+    print(f"vault: {root.resolve()}")
     print(f"created: {', '.join(created) or 'nothing new'}; topics: {len(topics)}")
     print(f"still to fill in CLAUDE.md: {', '.join(todo)}" if todo else "profile complete")
 
@@ -83,6 +92,7 @@ def _copy(src, dst):
 
 
 def cmd_doctor(a, root):
+    soft = {"in OneDrive (backup, stays in tenant)", "collected in last 3 days"}
     checks = [("python >= 3.10", sys.version_info >= (3, 10), sys.version.split()[0])]
     exists = (root / "CLAUDE.md").exists()
     checks.append(("vault", exists, str(root) if exists else f"none at {root}: run `brain init`"))
@@ -96,7 +106,8 @@ def cmd_doctor(a, root):
         lc = wiki.last(root, "collect")
         checks.append(("collected in last 3 days", bool(lc and (a.today - lc).days <= 3), _ago(lc, a.today)))
     for name, ok, note in checks:
-        print(f"{'ok ' if ok else 'FIX'}  {name}{'  ' + note if note else ''}")
+        level = "ok  " if ok else ("note" if name in soft else "FIX ")
+        print(f"{level}  {name}{'  ' + note if note else ''}")
     hard = {"python >= 3.10", "vault", "vault writable"}
     return 1 if any(not ok and name in hard for name, ok, _ in checks) else 0
 
@@ -165,6 +176,15 @@ def cmd_last(a, root):
     print(d.isoformat() if d else "never")
 
 
+def cmd_recent(a, root):
+    """Last N log entries with their details; replaces grep/tail so it works on Windows too."""
+    text = (root / LOG).read_text(encoding="utf-8") if (root / LOG).exists() else ""
+    entries = ["## [" + e for e in text.split("\n## [")[1:]]
+    if a.op:
+        entries = [e for e in entries if wiki.LOG_RE.match(e) and wiki.LOG_RE.match(e).group(2) == a.op]
+    print("\n".join(e.strip() for e in entries[-a.n:]) or "no entries")
+
+
 def cmd_lint(a, root):
     problems = wiki.lint(root)
     for kind, items in problems.items():
@@ -178,7 +198,21 @@ def cmd_lint(a, root):
 
 def _task_line(t, today):
     flag = "OVERDUE " if t.overdue(today) else ""
-    return f"{flag}{t.due or '-'}  {t.owner or 'me'}  {t.text}  ({t.source}){_tag(t.sensitivity)}"
+    who = f"{t.owner}: " if t.owner else ""
+    return f"{flag}{t.due or '-'}  {who}{DUE_TOKEN.sub('', t.text)}  ({t.source}){_tag(t.sensitivity)}"
+
+
+def milestones(root):
+    """(date, name) rows from CLAUDE.md's Milestones table: readouts, submissions, PDUFA, go-lives."""
+    text = (root / "CLAUDE.md").read_text(encoding="utf-8")
+    sec = text.split("## Milestones", 1)[1].split("\n## ", 1)[0] if "## Milestones" in text else ""
+    rows = []
+    for line in sec.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        d = parse_date(cells[1]) if len(cells) > 1 and DATE_RE.fullmatch(cells[1]) else None
+        if d:
+            rows.append((d, cells[0]))
+    return sorted(rows)
 
 
 def cmd_loops(a, root):
@@ -224,17 +258,22 @@ def cmd_today(a, root):
         ("mine due in 7d", [x for x in mine if x.due and t <= x.due <= t + timedelta(days=7)]),
         ("waiting overdue", [x for x in open_ if x.owner and x.overdue(t)]),
     ]
-    cold = sorted(((n, d) for n, d in people.last_contact(root).items() if not d or (t - d).days > COLD_DAYS),
-                  key=lambda kv: kv[1] or date.min)
+    cold = sorted((d, n) for n, d in people.last_contact(root).items() if d and (t - d).days > COLD_DAYS)
+    soon = [(d, n) for d, n in milestones(root) if t <= d <= t + timedelta(days=MILESTONE_DAYS)]
 
     print(f"{t:%a %d %b %Y}  vault {root}")
     print("runs: " + ", ".join(f"{op} {_ago(d, t)}" for op, d in last.items()))
     print(f"due: ingest {'yes' if ingest_due else 'no'} ({pending} pending), review {'yes' if review_due else 'no'}")
     for label, items in groups:
+        if not items:
+            continue
         print(f"{label} ({len(items)})")
         for x in items:
             print(f"  {_task_line(x, t)}")
-    print(f"cold >{COLD_DAYS}d ({len(cold)}): " + ", ".join(f"{n} ({d or 'never'})" for n, d in cold[:5]))
+    if cold:
+        print(f"cold >{COLD_DAYS}d ({len(cold)}): " + ", ".join(f"{n} ({d})" for d, n in cold[:5]))
+    if soon:
+        print("milestones: " + ", ".join(f"{n} {d:%d %b} ({(d - t).days}d)" for d, n in soon))
     print(f"lint: {sum(len(v) for v in wiki.lint(root).values())}")
 
 
@@ -242,8 +281,8 @@ def cmd_today(a, root):
 
 def cmd_scan(a, root):
     found = safety.scan(Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read())
-    for kind, line, excerpt in found["block"]:
-        print(f"BLOCK {kind} line {line}: {excerpt}")
+    for kind, line, _ in found["block"]:
+        print(f"BLOCK {kind} line {line}")  # no excerpt: the transcript must not carry the PHI either
     if found["flag"]:
         print(f"FLAG {', '.join(found['flag'])}")
     return 2 if found["block"] else 0
@@ -304,8 +343,11 @@ def build_parser():
     s = add("last", cmd_last, "date of the last log entry for an op")
     s.add_argument("op")
     add("lint", cmd_lint, "broken links, orphans, pages missing from index")
+    s = add("recent", cmd_recent, "last log entries with details")
+    s.add_argument("--op")
+    s.add_argument("-n", type=int, default=10)
 
-    add("today", cmd_today, "one call: runs due, overdue, due soon, waiting, cold contacts")
+    add("today", cmd_today, "one call: runs due, overdue, due soon, waiting, cold contacts, milestones")
     s = add("loops", cmd_loops, "open tasks across the wiki")
     s.add_argument("--mine", action="store_true")
     s.add_argument("--waiting", action="store_true", help="only tasks owned by others")

@@ -1,5 +1,6 @@
 """Run: python3 -m unittest discover -s second-brain/tests"""
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -30,10 +31,13 @@ class VaultCase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        self._home = os.environ.get("HOME")
+        os.environ["HOME"] = self.tmp.name  # init writes ~/.second-brain; never touch the real home
         self.v = Path(self.tmp.name) / "brain"
         self.assertEqual(run(self.v, "init")[0], 0)
 
     def tearDown(self):
+        os.environ["HOME"] = self._home or ""
         self.tmp.cleanup()
 
 
@@ -253,8 +257,9 @@ class V2(VaultCase):
         self.assertIn("still to fill in CLAUDE.md: boss, company, name, role, topics", run(self.v, "init", "--topics", "")[1])
         code, out, _ = run(self.v, "doctor")
         self.assertEqual(code, 0)  # soft issues only
-        self.assertIn("FIX  profile filled  missing: boss", out)
-        self.assertIn("ok   vault writable", out)
+        self.assertIn("FIX   profile filled  missing: boss", out)
+        self.assertIn("note  collected in last 3 days", out)
+        self.assertIn("ok    vault writable", out)
         code, out, _ = run(Path(self.tmp.name) / "none", "doctor")
         self.assertEqual(code, 1)
         self.assertIn("run `brain init`", out)
@@ -291,6 +296,75 @@ class V2(VaultCase):
         self.assertIn("| Budget ask |", out)
         self.assertIn("from=CFO", out)
         self.assertNotIn("SECRET BODY", out)
+
+
+
+class AuditV2(VaultCase):
+    """Findings from the independent v2 audit."""
+
+    def test_pointer_lets_scheduled_runs_find_the_vault(self):
+        os.environ.pop("SECOND_BRAIN_DIR", None)
+        code, out, _ = run_no_vault_flag("today")
+        self.assertEqual(code, 0, out)
+        self.assertIn(str(self.v.resolve()), out)
+
+    def test_phi_in_metadata_or_id_is_blocked(self):
+        code, _, _ = run(self.v, "save", "--source", "email", "--title", "x", "--meta", "from=Patient name: Robert Alvarez", stdin="b")
+        self.assertEqual(code, 2)
+        code, _, _ = run(self.v, "save", "--source", "email", "--title", "x", "--id", "MRN 1234567", stdin="b")
+        self.assertEqual(code, 2)
+
+    def test_clinops_language_is_not_blocked(self):
+        for s in ("patient numbers are below plan", "subject not to exceed $2M", "Patient identification strategy",
+                  "PO 5100000000000008", "enrolment at 412 patients"):
+            self.assertEqual(safety.scan(s)["block"], [], s)
+
+    def test_empty_body_is_refused(self):
+        code, _, err = run(self.v, "save", "--source", "email", "--title", "x", "--id", "m1", stdin="  ")
+        self.assertEqual(code, 1)
+        self.assertIn("empty body", err)
+        self.assertIn("saved", run(self.v, "save", "--source", "email", "--title", "x", "--id", "m1", stdin="real")[1])
+
+    def test_teams_cue_ids_dropped(self):
+        src = "WEBVTT\n\n6f1c-uuid/12-0\n00:00:01.000 --> 00:00:02.000\n<v Ana>Go</v>\n"
+        self.assertEqual(vtt.to_text(src), "Ana: Go")
+
+    def test_rerun_init_appends_topics_and_rejects_bad_titles(self):
+        run(self.v, "init", "--topics", "A")
+        run(self.v, "init", "--topics", "A; B")
+        schema = (self.v / "CLAUDE.md").read_text()
+        self.assertEqual(schema.count("- [[A]]"), 1)
+        self.assertIn("- [[B]]", schema)
+        self.assertEqual(run(self.v, "new", "topic", "..")[0], 1)
+
+    def test_context_includes_page_and_skips_index_and_log(self):
+        run(self.v, "new", "topic", "CRO Oversight")
+        run(self.v, "index")
+        out = run(self.v, "context", "CRO Oversight")[1]
+        self.assertIn("wiki/topics/CRO Oversight.md", out)
+        self.assertNotIn("index.md", out)
+
+    def test_today_is_terse_with_milestones(self):
+        (self.v / "wiki/topics/T.md").write_text("- [ ] Mine 📅 2026-12-01\n")
+        s = self.v / "CLAUDE.md"
+        s.write_text(s.read_text().replace("|-----------|------|-------|", "|-----------|------|-------|\n| Ph3 readout | 2027-01-15 | Bo |"))
+        out = run(self.v, "today")[1]
+        self.assertIn("OVERDUE 2026-12-01  Mine  (wiki/topics/T.md)", out)  # date once, no "me"
+        self.assertNotIn("cold", out)
+        self.assertIn("milestones: Ph3 readout 15 Jan (36d)", out)
+
+    def test_scan_never_echoes_phi_and_recent_shows_details(self):
+        out = run(self.v, "scan", stdin="SSN 123-45-6789")[1]
+        self.assertNotIn("6789", out)
+        run(self.v, "log", "ingest", "3 sources", "--details", "[[A]]")
+        self.assertIn("[[A]]", run(self.v, "recent", "--op", "ingest")[1])
+
+
+def run_no_vault_flag(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(["--today", TODAY, *args])
+    return code, out.getvalue(), err.getvalue()
 
 
 if __name__ == "__main__":

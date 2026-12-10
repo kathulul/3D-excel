@@ -15,7 +15,8 @@
      issue into a wiki task. Wiki tasks are only for commitments that live nowhere else (from email, chat or meetings).
    - Confluence: absorb decisions, owners and dates into the topic or project page with the page link. Don't mirror whole pages.
    - Contradictions: strike through the old claim with the date and keep both sources.
-   - Copy `sensitivity:` from the raw item into every page derived from it.
+   - MNPI or privileged facts go on a separate `<Topic> (MNPI)` page with `sensitivity:` set, linked from the topic. Never mix them into a normal page.
+   - A task someone asked of me records the requester as `(from [[Name]])`. `@Name` means they owe it.
 4. Run `brain mark-ingested <files…>`, `brain index` and `brain lint`. Fix what you broke.
 5. `brain log ingest "<n> sources, <n> pages updated, <n> created" --details "<one [[page]] per line>"`.
 6. Reply with "What changed" in ≤5 bullets, plus any contradiction or risk.

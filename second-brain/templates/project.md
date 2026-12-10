@@ -10,8 +10,8 @@ updated: {{date}}
 
 ## Goal and success measure
 
-## Status
-<!-- RAG + one line, dated -->
+## Current state
+<!-- RAG + ≤6 bullets, dated -->
 
 ## Stakeholders
 

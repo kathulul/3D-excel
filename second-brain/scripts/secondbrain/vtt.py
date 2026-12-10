@@ -8,11 +8,13 @@ _TAG = re.compile(r"</?[a-z][^>]*>")
 
 def to_text(vtt: str) -> str:
     turns, in_note = [], False  # [speaker, text]
-    for line in vtt.splitlines():
-        line = line.strip()
+    lines = [l.strip() for l in vtt.splitlines()]
+    for i, line in enumerate(lines):
         if in_note or line.startswith(("NOTE", "STYLE", "REGION")):
             in_note = bool(line)  # these blocks run until a blank line
             continue
+        if line and i + 1 < len(lines) and _TS.match(lines[i + 1]):
+            continue  # cue identifier (Teams: uuid/12-0)
         if not line or line.startswith("WEBVTT") or line.isdigit() or _TS.match(line):
             continue
         v = _VOICE.match(line)

@@ -33,3 +33,7 @@ One line each: decision, then the reason after the dash.
 29. Jira stays the system of record for its work: the wiki records key and status, never a duplicate task.
 30. Jira/Confluence captures dedupe on `key@updated` and `page@version` — each change is captured once and raw stays immutable.
 31. "Portfolio status <area>" queries Jira live (fresh), and the wiki supplies the "slipped since last week" comparison.
+32. Vault path is persisted in `~/.second-brain` — unattended scheduled runs need no environment setup.
+33. The safety scan covers metadata and ids, not just bodies, and is tuned against clinops false positives.
+34. Instruction files split by when they're needed (fallbacks, HTML style) — the every-run context stays small.
+35. Morning adds a "reply owed" subagent, and CLAUDE.md gets a Milestones table that `brain today` counts down — the two most time-saving gaps the audit found.

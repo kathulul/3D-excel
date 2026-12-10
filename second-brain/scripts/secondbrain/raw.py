@@ -14,25 +14,29 @@ class Blocked(Exception):
 
 
 def _id_hash(source_id: str) -> str:
-    return hashlib.sha1(source_id.encode()).hexdigest()[:8]
+    return hashlib.sha1(source_id.encode()).hexdigest()[:16]  # 64 bits: no silent "duplicate" at vault scale
 
 
 def save(root: Path, source: str, title: str, body: str, day: date,
          source_id: str = "", meta: dict = None, redact: bool = False):
     """Write raw/<day>/<source>-<slug>-<hash>.md. Returns (path, created, flags)."""
-    found = safety.scan(f"{title}\n{body}")
+    if not body.strip():
+        raise ValueError("empty body: nothing captured")
+    meta = dict(meta or {})
+    found = safety.scan("\n".join([title, body, source_id, *map(str, meta.values())]))
     if found["block"]:
         if not redact:
             kinds = sorted({k for k, _, _ in found["block"]})
             raise Blocked(f"blocked ({', '.join(kinds)}); skip this item and tell the user")
-        title, body = safety.redact(title), safety.redact(body)
+        title, body, source_id = safety.redact(title), safety.redact(body), safety.redact(source_id)
+        meta = {k: safety.redact(str(v)) for k, v in meta.items()}
 
     h = _id_hash(source_id or f"{source}|{title}|{body}")
     existing = next((root / RAW).rglob(f"*-{h}.md"), None) if (root / RAW).exists() else None
     if existing:
         return existing, False, found["flag"]
 
-    fields = {"source": source, "title": title, "date": day.isoformat(), "id": source_id, **(meta or {})}
+    fields = {"source": source, "title": title, "date": day.isoformat(), "id": source_id, **meta}
     if found["flag"]:
         fields["sensitivity"] = ", ".join(found["flag"])
     head = "\n".join(f'{k}: "{" ".join(str(v).split()).replace(chr(34), chr(39))}"' for k, v in fields.items() if v)

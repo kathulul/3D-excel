@@ -10,11 +10,12 @@ BLOCK = {
     "ssn": r"\b\d{3}[- ]\d{2}[- ]\d{4}\b",
     "mrn": r"\b(?:MRN|medical record (?:no|number|#))\b[\s:#.]*\d{5,}",
     "dob": r"(?:\bDOB\b|\bD\.O\.B\.?|\bdate of birth\b)\s*[:\-]?\s*\d[\d/.\- ]{4,}\d",
-    "patient-name": r"\b(?:patient|pt|subject)\.?\s*name\s*[:#]?\s*[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2}",
-    "patient-id": r"\b(?:patient|pt|subject|subj)\.?\s*(?:initials|id|no\.?|number|#)\s*[:#]?\s*[A-Z0-9][\w-]*"
+    "patient-name": r"\b(?:patient|pt|subject)\.?\s*name\s*[:#]\s*[A-Za-z'-]+(?:[ \t]+[A-Za-z'-]+){0,2}",
+    # the ID token must contain a digit, so "patient numbers are below plan" stays legal
+    "patient-id": r"\b(?:patient|pt|subject|subj)\.?\s*(?:(?:initials|id|no\.?|number)\b|#)\s*[:#]?\s*(?=[\w-]*\d)[A-Z0-9][\w-]*"
                   r"|\b(?:patient|subject)\s+\d{3,}(?:-\d+)+\b",
     "secret": r"\b(?:password|passwd|api[_-]?key|secret)\s*[:=]\s*\S{6,}|\bsk-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b",
-    "card": r"\b(?:\d[ -]?){13,16}\b",
+    "card": r"\b(?:card|visa|mastercard|amex|credit)\b\D{0,20}(?:\d[ -]?){13,16}\b",  # keyword-anchored: PO/SAP numbers pass
 }
 FLAG = {
     "mnpi": r"\b(?:MNPI|material non-?public|insider list|top[- ]?line(?: results| data| readout)?|unblind\w*|"
@@ -27,7 +28,7 @@ _FLAG = {k: re.compile(v, re.I) for k, v in FLAG.items()}
 
 
 def _luhn(digits: str) -> bool:
-    nums = [int(c) for c in digits if c.isdigit()][::-1]
+    nums = [int(c) for c in re.sub(r"^\D*", "", digits) if c.isdigit()][::-1]
     total = sum(n if i % 2 == 0 else (n * 2 - 9 if n > 4 else n * 2) for i, n in enumerate(nums))
     return 13 <= len(nums) <= 16 and total % 10 == 0
 

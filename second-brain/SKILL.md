@@ -11,7 +11,7 @@ The vault is `$SECOND_BRAIN_DIR` or `~/SecondBrain`. Its layers: `raw/` (immutab
 ## Start of every run
 1. If the request is "help" or "what can you do": run `brain help`, show the output verbatim, and stop.
 2. If `<vault>/CLAUDE.md` is missing: run [setup](references/workflows/setup.md). Otherwise read it.
-3. Detect connectors once per session ([connectors](references/connectors.md)) and report them in one line. If one is missing, use its fallback; never stop.
+3. Detect connectors once per session ([connectors](references/connectors.md)) and report them in one line. Never stop for a missing one.
 4. Read only the one workflow file the request needs:
 
 | Request | Workflow |
@@ -30,12 +30,8 @@ The vault is `$SECOND_BRAIN_DIR` or `~/SecondBrain`. Its layers: `raw/` (immutab
 
 To schedule the morning and evening runs, see [scheduling](references/scheduling.md).
 
-## Output rules (every brief, draft, page, reply and HTML)
-Read [style](references/style.md) before writing anything the user will read. The core rules:
-- Put the bottom line first. Then only what the reader needs to act. Stop.
-- Give numbers, names, dates and owners instead of adjectives. Say each fact once.
-- No preamble, sign-off, eyebrow label, emoji, divider or process narration. No "Here's", "TL;DR", "Key takeaway".
-- Plain words, short bullets, tables for comparisons. If a sentence can be deleted without loss, delete it.
+## Output rules
+Before writing anything the user reads, read [style](references/style.md) (and [style-html](references/style-html.md) for HTML). Bottom line first. Every word must carry information.
 
 ## Safety rules
 - **Drafts only.** Never send, post, approve, accept, decline or delete anything. Never create or edit Jira issues or Confluence pages. Email drafts are the only outbound write.
