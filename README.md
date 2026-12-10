@@ -1,4 +1,13 @@
-# Second Brain: an executive "work me" skill for Claude
+# Executive skills for Claude
+
+Two independent skills, each one job done well. Build both zips with `./tools/build-zip.sh`.
+
+| Skill | Job |
+|---|---|
+| [second-brain](second-brain/SKILL.md) | Your work world in one wiki; the day handed to you each morning |
+| [confluence-graph](confluence-graph/SKILL.md) | A map of how Confluence pages, teams and systems relate, over time |
+
+# Second Brain
 
 A Claude skill that builds and maintains a personal knowledge base from **Outlook, Teams, SharePoint/OneDrive and Zoom AI
 summaries**, so you can ask it anything about your areas and get an expert answer with sources. It also handles two daily chores:
@@ -50,3 +59,13 @@ second-brain/
 ```
 
 Design decisions are logged in [DECISIONS.md](DECISIONS.md).
+
+# Confluence Graph
+
+Say "map Confluence <spaces>". Claude crawls only changed pages, extracts relationships with a quoted evidence line (references, depends on, owned by,
+implements, decides, supersedes, duplicates, contradicts), and builds:
+- `out/graph.html`: one offline file. 2D or 3D, pages or teams view, a time axis (older left, newer right), an as-of slider, search, and an evidence panel per node.
+- `out/report.md`: the most referenced pages, cross-team bridges, stale pages people still rely on, conflicts and duplicates, and the strongest team links.
+- `out/graph.json`: node-link format (networkx/graphify style).
+
+Ask "how does X connect to Y" (`cgraph path`) or "what relates to X" (`cgraph query`). Stdlib Python; graph libraries vendored (MIT).

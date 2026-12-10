@@ -30,11 +30,11 @@
   <input id="q" placeholder="Find page or entity" size="22">
 </div>
 <div id="graph"></div>
-<div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis places nodes by last update (older at the top, or further back in 3D).</p><div id="legend"></div></div>
-<div id="err">The graph library could not load (network policy may block unpkg.com). The same data is in graph.json and report.md next to this file.</div>
+<div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis lines nodes up by last update: older left, newer right.</p><div id="legend"></div></div>
+<div id="err">The graph could not start in this browser. The same data is in graph.json and report.md next to this file.</div>
 <script>const DATA = /*DATA*/;</script>
-<script src="https://unpkg.com/force-graph@1"></script>
-<script src="https://unpkg.com/3d-force-graph@1"></script>
+<script>/*FORCE_GRAPH*/</script>
+<script>/*FORCE_GRAPH_3D*/</script>
 <script>
 (function () {
   if (typeof ForceGraph === "undefined") { document.getElementById("err").style.display = "block"; return; }
@@ -49,8 +49,10 @@
   let graph = null, focusId = null;
 
   const keyOf = n => $("color").value === "team" ? (n.team || n.type) : String(n.community);
-  const keys = [...new Set(DATA.nodes.map(n => n.team || n.type))];
-  const colour = k => PALETTE[Math.abs([...String(k)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % PALETTE.length];
+  const teamKeys = [...new Set(DATA.nodes.filter(n => n.type !== "person" && n.type !== "space").map(n => n.team || n.type))].sort();
+  const commKeys = [...new Set(DATA.nodes.map(n => String(n.community)))];
+  // index-based palette: distinct colours for the first 12 keys, grey beyond
+  const colour = k => { const keys = $("color").value === "team" ? teamKeys : commKeys; const i = keys.indexOf(String(k)); return i >= 0 && i < PALETTE.length ? PALETTE[i] : "#999"; };
 
   function asOfDate() {
     if (!dMin) return null;
@@ -83,7 +85,7 @@
         const k = [a, b].sort().join("\u0000");
         tl.set(k, (tl.get(k) || 0) + 1);
       }
-      return {nodes: [...tn.values()].map(t => Object.assign(t, {val: 2 + t.pages})),
+      return {nodes: [...tn.values()].map(t => Object.assign(t, {val: 1 + Math.sqrt(t.pages)})),
               links: [...tl].map(([k, c]) => { const [a, b] = k.split("\u0000"); return {source: "team:" + a, target: "team:" + b, relation: c + " links", weight: c}; })};
     }
     return {nodes: [...keep.values()].map(n => Object.assign({}, n, {val: 1 + n.inbound})),
@@ -91,13 +93,11 @@
   }
 
   function placeOnTime(data, is3d) {
-    const on = $("time").checked && dMin && dMax > dMin;
+    const on = $("time").checked && $("view").value === "pages" && dMin && dMax > dMin;
     for (const n of data.nodes) {
-      delete n.fy; delete n.fz;
+      delete n.fx;
       const t = toNum(dateOf(n));
-      if (!on || isNaN(t)) continue;
-      const pos = -400 + 800 * (t - toNum(dMin)) / (toNum(dMax) - toNum(dMin));
-      if (is3d) n.fz = pos; else n.fy = -pos;
+      if (on && !isNaN(t)) n.fx = -400 + 800 * (t - toNum(dMin)) / (toNum(dMax) - toNum(dMin));  // left = older
     }
   }
 
@@ -118,9 +118,16 @@
       .linkColor(l => l.provenance === "EXTRACTED" ? "#bbb" : l.provenance === "AMBIGUOUS" ? "#e0a0a0" : "#5b8def")
       .linkWidth(l => l.weight ? Math.min(8, Math.sqrt(l.weight)) : (l.provenance === "EXTRACTED" ? 0.5 : 1.2))
       .linkLabel(l => esc(l.relation) + (l.evidence ? ": " + esc(l.evidence) : ""))
-      .linkDirectionalArrowLength(is3d ? 0 : 3).linkDirectionalArrowRelPos(1)
-      .onNodeClick(show);
-    if (!is3d) graph.linkColor(graph.linkColor()).nodeRelSize(4);
+      .linkDirectionalArrowLength(is3d || $("view").value === "teams" ? 0 : 3).linkDirectionalArrowRelPos(1)
+      .onNodeClick(show)
+      .cooldownTicks(120).onEngineStop(() => { if (!graph._fitted) { graph._fitted = true; graph.zoomToFit(400, 40); } });
+    if (!is3d) {
+      graph.nodeRelSize(4);
+      if ($("view").value === "teams") graph.nodeCanvasObjectMode(() => "after").nodeCanvasObject((n, ctx, scale) => {
+        ctx.font = `${12 / scale}px system-ui, sans-serif`; ctx.fillStyle = "#111"; ctx.textAlign = "center";
+        ctx.fillText(`${n.label} (${n.pages})`, n.x, n.y + 4 * Math.sqrt(n.val) + 12 / scale);
+      });
+    }
     legend();
   }
 
@@ -152,7 +159,8 @@
 
   function legend() {
     const box = document.createElement("div");
-    for (const k of keys.slice(0, 16)) {
+    const keys = $("color").value === "team" ? teamKeys : [];
+    for (const k of keys.slice(0, PALETTE.length)) {
       const row = document.createElement("div");
       const sw = document.createElement("span"); sw.className = "key"; sw.style.background = colour(k);
       row.appendChild(sw); row.appendChild(document.createTextNode(k)); box.appendChild(row);

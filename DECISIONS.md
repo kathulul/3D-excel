@@ -39,3 +39,11 @@ One line each: decision, then the reason after the dash.
 35. Morning adds a "reply owed" subagent, and CLAUDE.md gets a Milestones table that `brain today` counts down — the two most time-saving gaps the audit found.
 36. SUPERSEDES 27-31: Atlassian removed from second-brain at the user's direction (not useful there). Confluence becomes its own skill, `confluence-graph/`.
 37. "One thing done really well": second-brain exposes 4 requests (set up, morning, evening, ask). Cut: graph, milestones, 1:1 packs, delegation, pre-read digests, nudge drafts, portfolio.
+38. confluence-graph is a separate skill and zip — quarantined from second-brain, so either can change or ship alone.
+39. Claude crawls and extracts; `cgraph` stores, validates, builds and queries — the same judgment/deterministic split as second-brain.
+40. Incremental by page version: `cgraph known` before fetching bodies and `cgraph pending` before extraction — refresh cost scales with change, not with org size.
+41. Relationships carry a quoted evidence line and a confidence, mapped to EXTRACTED/INFERRED/AMBIGUOUS like graphify — every edge is checkable.
+42. Graph libraries are vendored and inlined (graph.html ~1.8 MB) — unpkg was blocked even in the build sandbox; corporate proxies would block it too.
+43. Time sits on the horizontal axis in both 2D and 3D — tested: a depth axis in 3D was invisible from the default camera.
+44. Stdlib label propagation for clusters, not a graph library — nothing to install on locked-down laptops; good enough for thousands of pages.
+45. The safety module is vendored into confluence-graph, and a test fails if it drifts from second-brain's copy.
