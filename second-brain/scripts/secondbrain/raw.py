@@ -24,7 +24,7 @@ def save(root: Path, source: str, title: str, body: str, day: date,
     if found["block"]:
         if not redact:
             kinds = sorted({k for k, _, _ in found["block"]})
-            raise Blocked(f"blocked ({', '.join(kinds)}); re-run with --redact or don't capture it")
+            raise Blocked(f"blocked ({', '.join(kinds)}); skip this item and tell the user")
         title, body = safety.redact(title), safety.redact(body)
 
     h = _id_hash(source_id or f"{source}|{title}|{body}")
@@ -32,12 +32,12 @@ def save(root: Path, source: str, title: str, body: str, day: date,
     if existing:
         return existing, False, found["flag"]
 
-    fields = {"source": source, "title": title.replace("\n", " "), "date": day.isoformat(),
-              "id": source_id, **(meta or {})}
+    fields = {"source": source, "title": title, "date": day.isoformat(), "id": source_id, **(meta or {})}
     if found["flag"]:
         fields["sensitivity"] = ", ".join(found["flag"])
-    head = "\n".join(f'{k}: "{str(v).replace(chr(34), chr(39))}"' for k, v in fields.items() if v)
-    path = root / RAW / day.isoformat() / f"{slugify(source, 20)}-{slugify(title)}-{h}.md"
+    head = "\n".join(f'{k}: "{" ".join(str(v).split()).replace(chr(34), chr(39))}"' for k, v in fields.items() if v)
+    name = "sensitive" if found["flag"] else slugify(title)  # filenames become citation links
+    path = root / RAW / day.isoformat() / f"{slugify(source, 20)}-{name}-{h}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"---\n{head}\n---\n\n{body.strip()}\n", encoding="utf-8")
     return path, True, found["flag"]

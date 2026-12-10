@@ -19,3 +19,4 @@ One line each: decision, then the reason after the dash.
 15. Single writer to the wiki even when subagents help with ingest — avoids conflicting edits to shared pages.
 16. Skipped: embeddings/vector search, a UI, Asana/budget skills, auto-sending — none needed for v1 (YAGNI).
 17. Reddit was unreachable from the build sandbox; the design follows the post screenshot the user provided.
+18. An independent agent dry-ran every workflow with no connectors; its findings (PHI redaction gaps, lost MNPI tags, lint/date bugs, ambiguous steps) were fixed and pinned by regression tests.

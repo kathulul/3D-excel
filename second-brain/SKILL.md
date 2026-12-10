@@ -50,6 +50,7 @@ To automate the cadence, see [references/scheduling.md](references/scheduling.md
 - **`raw/` is immutable.** Fix mistakes in the wiki and keep the history (strike through the old fact, don't delete it).
 - **Cite or don't claim.** Wiki facts and answers link their source page. Mark uncertainty as such and never invent facts.
 - **Material tagged MNPI or privileged** never leaves the vault: keep it out of drafts, outputs for others, and any external tool.
+  `brain` marks such lines `[MNPI: do not share]`. Treat that marker as a hard stop for anything that goes out.
 - **Use only the user's own access.** Connectors run as the user. Don't widen scope, and don't touch shared mailboxes unless the user asks.
 - **Keep chat short.** The work product goes in the vault or `outputs/`. Reply with what changed, what needs the user, and the file links.
 - **Log it.** Every workflow ends with `brain log <op> "<one-line summary>"`.

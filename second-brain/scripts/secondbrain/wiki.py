@@ -3,7 +3,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from .vault import INDEX, LOG, WIKI, links, notes, stems
+from .vault import INDEX, LOG, WIKI, links, notes, resolver
 
 LOG_RE = re.compile(r"^## \[(\d{4}-\d{2}-\d{2})\] (\w[\w-]*) \| (.*)$", re.M)
 
@@ -30,16 +30,18 @@ def last(root: Path, op: str):
 def lint(root: Path) -> dict:
     """Structural problems an LLM shouldn't spend tokens finding."""
     wiki = root / WIKI
-    known = stems(root)
+    exists = resolver(root)
     pages = [p for p in notes(wiki) if p.relative_to(root).as_posix() not in (INDEX, LOG)]
     out_links = {p: links(p.read_text(encoding="utf-8", errors="replace")) for p in pages}
     index = root / INDEX
     indexed = {l.lower() for l in links(index.read_text(encoding="utf-8"))} if index.exists() else set()
-    inbound = {l.lower() for p, ls in out_links.items() for l in ls if l.lower() != p.stem.lower()}
+    tail = lambda l: l.lower().removesuffix(".md").rsplit("/", 1)[-1]
+    indexed = {tail(l) for l in indexed}
+    inbound = {tail(l) for p, ls in out_links.items() for l in ls if tail(l) != p.stem.lower()}
 
     rel = lambda p: p.relative_to(root).as_posix()
     return {
-        "broken": sorted(f"{rel(p)} -> [[{l}]]" for p, ls in out_links.items() for l in ls if l.lower() not in known),
-        "orphans": sorted(rel(p) for p in pages if p.stem.lower() not in inbound),
+        "broken": sorted(f"{rel(p)} -> [[{l}]]" for p, ls in out_links.items() for l in ls if not exists(l)),
+        "orphans": sorted(rel(p) for p in pages if p.stem.lower() not in inbound | indexed),
         "unindexed": sorted(rel(p) for p in pages if p.stem.lower() not in indexed),
     }

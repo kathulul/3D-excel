@@ -10,6 +10,6 @@ attendees:
 ## Decisions
 
 ## Actions
-<!-- - [ ] action @[[Owner]] 📅 date -->
+<!-- plain bullets: action — owner — due. The checkbox task lives on the owning project/topic page, so loops never double-count. -->
 
 ## Source

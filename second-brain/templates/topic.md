@@ -10,9 +10,9 @@ updated: {{date}}
 ## Open questions / risks
 
 ## Decisions
-<!-- links to [[decisions/...]] pages, newest first -->
+<!-- links to decision pages, newest first -->
 
 ## Open loops
 
 ## Timeline
-<!-- - YYYY-MM-DD — what changed ([[source]]) -->
+<!-- - YYYY-MM-DD — what changed (source link) -->

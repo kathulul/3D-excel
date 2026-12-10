@@ -7,15 +7,18 @@ shortcut: regex heuristics, not a DLP engine; your company's Purview/DLP remains
 import re
 
 BLOCK = {
-    "ssn": r"\b\d{3}-\d{2}-\d{4}\b",
+    "ssn": r"\b\d{3}[- ]\d{2}[- ]\d{4}\b",
     "mrn": r"\b(?:MRN|medical record (?:no|number|#))\b[\s:#.]*\d{5,}",
-    "dob": r"\b(?:DOB|date of birth)\b\s*[:\-]?\s*\d",
-    "patient-id": r"\b(?:patient|subject)\s+(?:name|initials|id|number)\s*[:#]\s*\S+",
+    "dob": r"(?:\bDOB\b|\bD\.O\.B\.?|\bdate of birth\b)\s*[:\-]?\s*\d[\d/.\- ]{4,}\d",
+    "patient-name": r"\b(?:patient|pt|subject)\.?\s*name\s*[:#]?\s*[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2}",
+    "patient-id": r"\b(?:patient|pt|subject|subj)\.?\s*(?:initials|id|no\.?|number|#)\s*[:#]?\s*[A-Z0-9][\w-]*"
+                  r"|\b(?:patient|subject)\s+\d{3,}(?:-\d+)+\b",
     "secret": r"\b(?:password|passwd|api[_-]?key|secret)\s*[:=]\s*\S{6,}|\bsk-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b",
     "card": r"\b(?:\d[ -]?){13,16}\b",
 }
 FLAG = {
-    "mnpi": r"\b(?:MNPI|material non-?public|insider list|top-?line (?:results|data)|unblind\w*|"
+    "mnpi": r"\b(?:MNPI|material non-?public|insider list|top[- ]?line(?: results| data| readout)?|unblind\w*|"
+            r"interim analysis|DSMB|data readout|phase (?:[123]|I{1,3})\w? readout|"
             r"term sheet|acquisition target|merger|earnings guidance|PDUFA|complete response letter)\b",
     "privileged": r"\b(?:attorney[- ]client|privileged (?:and|&) confidential|legal hold)\b",
 }

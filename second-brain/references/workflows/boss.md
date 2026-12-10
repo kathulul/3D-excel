@@ -2,7 +2,7 @@
 
 The boss is named in `CLAUDE.md`. The goal is to get each ask at least half done before the user touches it.
 
-1. Gather the boss's messages since the last `boss` log entry (or 7 days): mail from or to them, Teams chats and @mentions, and the action items
+1. Gather the boss's messages since the last `boss` log entry (or 7 days). If connectors are down, use `raw/` captures from or about them: mail from or to them, Teams chats and @mentions, and the action items
    assigned to the user in meetings the boss attended (Zoom or Teams summaries). Read the wiki for context on each topic.
 2. Extract each **ask**: verbatim quote + link, the deliverable, the deadline (stated or implied), and the status (new, in progress, done according to the user's sent mail).
 3. Do a first pass on each open ask, scaled to what it is:

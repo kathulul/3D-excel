@@ -9,6 +9,7 @@ RAW, WIKI, OUTPUTS = "raw", "wiki", "outputs"
 WIKI_DIRS = ("topics", "people", "projects", "decisions", "meetings")
 INDEX, LOG = f"{WIKI}/index.md", f"{WIKI}/log.md"
 
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 
@@ -26,7 +27,12 @@ def notes(root: Path):
 
 
 def links(text: str) -> set:
-    return {m.strip() for m in LINK_RE.findall(text)}
+    return {m.strip() for m in LINK_RE.findall(COMMENT_RE.sub("", text))}
+
+
+def sensitivity(text: str) -> str:
+    """Tag carried from a capture's frontmatter so derived output can't silently drop it."""
+    return frontmatter(text).get("sensitivity", "")
 
 
 def frontmatter(text: str) -> dict:
@@ -63,6 +69,12 @@ def slugify(text: str, limit: int = 60) -> str:
     return slug[:limit].rstrip("-") or "untitled"
 
 
-def stems(root: Path) -> dict:
-    """Obsidian resolves [[Link]] by filename; map lowercase stem -> path."""
-    return {p.stem.lower(): p for p in notes(root)}
+def resolver(root: Path):
+    """Obsidian resolves [[Title]] by filename and [[folder/Title]] by path suffix; returns link -> bool."""
+    paths = {p.relative_to(root).with_suffix("").as_posix().lower() for p in notes(root)}
+    names = {p.rsplit("/", 1)[-1] for p in paths}
+
+    def exists(link: str) -> bool:
+        l = link.lower().removesuffix(".md")
+        return l in names if "/" not in l else any(p == l or p.endswith("/" + l) for p in paths)
+    return exists

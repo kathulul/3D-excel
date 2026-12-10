@@ -145,5 +145,81 @@ class Pure(unittest.TestCase):
         self.assertEqual(vtt.to_text(teams), "Ana Ruiz: Ship it")
 
 
+class Regressions(VaultFlow):
+    """Bugs found by the end-to-end QA dry run."""
+
+    def test_redact_masks_whole_phi_values(self):
+        for body, leak in [("Patient name: John Smith, DOB: 03/14/1961", "Smith"),
+                           ("Patient name: John Smith, DOB: 03/14/1961", "1961"),
+                           ("Pt ID 12345 seen", "12345"), ("patient #12345", "12345"),
+                           ("Subject 1001-003 withdrew", "1001-003"), ("SSN 512 44 9087", "9087"),
+                           ("D.O.B. 03/14/1961", "1961")]:
+            self.assertTrue(safety.scan(body)["block"], body)
+            self.assertNotIn(leak, safety.redact(body), body)
+        self.assertFalse(safety.scan("Subject: Q1 budget approval")["block"])
+        _, _, err = run(self.v, "save", "--source", "email", "--title", "x", stdin="Pt ID 12345")
+        self.assertNotIn("--redact", err)  # never coach the agent into working around a block
+
+    def test_mnpi_variants_flagged_and_kept_out_of_filenames(self):
+        for s in ("top line results", "Phase 3 readout", "interim analysis", "DSMB"):
+            self.assertEqual(safety.scan(s)["flag"], ["mnpi"], s)
+        out = run(self.v, "save", "--source", "email", "--title", "Phase 3 readout date", stdin="x")[1]
+        self.assertIn("email-sensitive-", out)
+        self.assertNotIn("readout", out.split("[")[0])
+
+    def test_sensitivity_marker_survives_into_loops_and_context(self):
+        (self.v / "wiki/topics/Readout.md").write_text(
+            "---\nsensitivity: mnpi\n---\n# Readout\nWith [[Priya Raman]].\n- [ ] Prep board note for Priya 📅 2026-12-12\n")
+        self.assertIn("[MNPI: do not share]", run(self.v, "loops", "--who", "Priya Raman")[1])
+        ctx = run(self.v, "context", "Priya Raman")[1]
+        self.assertIn("wiki/topics/Readout.md  [MNPI", ctx)
+        self.assertIn("open loop: Prep board note for Priya", ctx)  # first-name match
+
+    def test_people_prints_dates(self):
+        run(self.v, "new", "person", "Dev Patel", "--date", "2026-10-01")
+        p = self.v / "wiki/people/Dev Patel.md"
+        p.write_text(p.read_text().replace("last_contact:", "last_contact: 2026-10-01"))
+        self.assertIn("2026-10-01  Dev Patel", run(self.v, "people")[1])
+
+    def test_fresh_pages_and_path_citations_lint_clean(self):
+        for kind in ("topic", "person", "project", "decision", "meeting"):
+            run(self.v, "new", kind, f"Sample {kind}")
+        run(self.v, "save", "--source", "email", "--title", "Budget", stdin="ok")
+        raw_rel = run(self.v, "pending")[1].strip().removesuffix(".md")
+        idx = self.v / "wiki/index.md"
+        idx.write_text(idx.read_text() + "".join(f"- [[Sample {k}]]\n" for k in
+                       ("topic", "person", "project", "decision", "meeting")))
+        t = self.v / "wiki/topics/Sample topic.md"
+        t.write_text(t.read_text() + f"\nSee [[{raw_rel}]] and [[decisions/Sample decision]].\n")
+        code, out, _ = run(self.v, "lint")
+        self.assertIn("broken: 0", out)
+        self.assertIn("unindexed: 0", out)
+        self.assertIn("orphans: 0", out)  # index links count as inbound
+        self.assertEqual(code, 0)
+
+    def test_new_takes_content_date_from_title_and_people_start_never(self):
+        run(self.v, "new", "decision", "2026-03-04 MES vendor")
+        self.assertIn("date: 2026-03-04", (self.v / "wiki/decisions/2026-03-04 MES vendor.md").read_text())
+        run(self.v, "new", "person", "New Person")
+        self.assertIn("never  New Person", run(self.v, "people")[1])
+
+    def test_email_address_is_not_an_owner(self):
+        (self.v / "wiki/topics/T.md").write_text("- [ ] Email lena.vogt@halcyon.example the deck\n- [ ] Draft @Lena\n")
+        self.assertEqual({t.text.split()[0]: t.owner for t in loops.open_tasks(self.v)}, {"Email": "", "Draft": "Lena"})
+
+    def test_bad_input_fails_cleanly(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run(self.v, "save", "--source", "x", "--title", "y", "--meta", "topics")
+        code, _, err = run(self.v, "save", "--source", "x", "--title", "y", "--file", "/nope.txt")
+        self.assertEqual((code, err.startswith("error:")), (1, True))
+        run(self.v, "save", "--source", "x", "--title", "y", "--meta", "note=line1\nline2", stdin="b")
+        self.assertIn('note: "line1 line2"', raw.pending(self.v)[0].read_text())
+
+    def test_vtt_note_blocks_and_class_tags(self):
+        src = ("WEBVTT\n\nNOTE\nsecret speaker notes\nmore\n\n00:00:01.000 --> 00:00:02.000\n"
+               "<v.loud Ana Ruiz><c>Ship</c> it</v>\n")
+        self.assertEqual(vtt.to_text(src), "Ana Ruiz: Ship it")
+
+
 if __name__ == "__main__":
     unittest.main()

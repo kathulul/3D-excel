@@ -29,9 +29,10 @@ Only material touching these gets captured to raw/. One wiki topic page per area
 
 ## Page conventions
 - Filenames are the page title (`Jane Doe.md`, `CMC Digital Roadmap.md`); link with `[[Title]]`.
-- Every factual claim cites its source: `([[raw/2026-12-10/email-...]])` or a meeting page.
+- Every factual claim cites its source: `([[raw/2026-12-10/email-q1-budget-1a2b3c4d]])` or a wiki page (path links resolve; lint checks them).
 - Superseded facts are struck through with the date, not deleted: `~~Go-live Q1~~ → Q2 (2026-12-10)`.
-- Tasks use Obsidian Tasks syntax: `- [ ] action @[[Owner]] 📅 YYYY-MM-DD`. No owner = mine.
+- Tasks use Obsidian Tasks syntax: `- [ ] action @[[Owner]] 📅 YYYY-MM-DD` (`@FirstLast` if they have no page). No owner = mine.
+- Each task lives on ONE page (its project/topic/person), never also on the meeting page.
 - People pages keep `last_contact: YYYY-MM-DD` in frontmatter, updated on ingest.
 - Decisions get their own page: context, options, decision, owner, date, source.
 

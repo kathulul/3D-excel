@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import loops, raw, safety, vtt, wiki
-from .vault import INDEX, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, vault_path
+from .vault import DATE_RE, INDEX, LOG, OUTPUTS, RAW, WIKI, WIKI_DIRS, vault_path
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 PAGE_TYPES = {"topic": "topics", "person": "people", "project": "projects",
@@ -45,7 +45,9 @@ def cmd_new(a, root):
     tpl = root / "_templates" / f"{a.type}.md"
     text = (tpl if tpl.exists() else TEMPLATES / f"{a.type}.md").read_text(encoding="utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text.replace("{{title}}", title).replace("{{date}}", a.today.isoformat()), encoding="utf-8")
+    m = DATE_RE.search(title)  # "2026-03-04 MES vendor" -> content date is March, not today
+    day = a.date or (date.fromisoformat(m.group(1)) if m else a.today)
+    path.write_text(text.replace("{{title}}", title).replace("{{date}}", day.isoformat()), encoding="utf-8")
     print(f"created: {path.relative_to(root)}")
 
 
@@ -53,7 +55,7 @@ def cmd_save(a, root):
     body = Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read()
     if a.vtt:
         body = vtt.to_text(body)
-    meta = dict(kv.split("=", 1) for kv in a.meta)
+    meta = dict(a.meta)
     try:
         path, created, flags = raw.save(root, a.source, a.title, body, a.date or a.today, a.id, meta, a.redact)
     except raw.Blocked as e:
@@ -87,12 +89,17 @@ def cmd_last(a, root):
     print(d.isoformat() if d else "never")
 
 
+def _tag(sensitivity):
+    return f"  [{sensitivity.upper()}: do not share]" if sensitivity else ""
+
+
 def cmd_loops(a, root):
     tasks = [t for t in loops.open_tasks(root)
-             if (not a.mine or not t.owner) and (not a.waiting or t.owner) and (not a.overdue or t.overdue(a.today))]
+             if (not a.mine or not t.owner) and (not a.waiting or t.owner) and (not a.overdue or t.overdue(a.today))
+             and (not a.who or loops.mentions(t, a.who))]
     for t in tasks:
         flag = "OVERDUE " if t.overdue(a.today) else ""
-        print(f"{flag}{t.due or '-'}  {t.owner or 'me'}  {t.text}  ({t.source})")
+        print(f"{flag}{t.due or '-'}  {t.owner or 'me'}  {t.text}  ({t.source}){_tag(t.sensitivity)}")
     if not tasks:
         print("no open loops")
 
@@ -102,18 +109,18 @@ def cmd_people(a, root):
     rows = sorted(loops.last_contact(root).items(), key=lambda kv: kv[1] or date.min)
     for name, d in rows:
         if not d or d < cutoff:
-            print(f"{d or 'never':>10}  {name}")
+            print(f"{str(d or 'never'):>10}  {name}")
 
 
 def cmd_context(a, root):
     hits = loops.context(root, a.name)
-    for d, path, lines in hits:
-        print(f"{d or '----------'}  {path}")
+    for d, path, lines, tag in hits:
+        print(f"{d or '----------'}  {path}{_tag(tag)}")
         for l in lines:
             print(f"    {l[:160]}")
     for t in loops.open_tasks(root):
-        if a.name.lower() in t.text.lower():
-            print(f"open loop: {t.text}  ({t.source})")
+        if loops.mentions(t, a.name):
+            print(f"open loop: {t.text}  ({t.source}){_tag(t.sensitivity)}")
     if not hits:
         print(f"no wiki pages link [[{a.name}]]")
 
@@ -156,6 +163,13 @@ def cmd_status(a, root):
     print(f"lint issues:      {sum(len(v) for v in wiki.lint(root).values())}")
 
 
+def _kv(s):
+    key, sep, val = s.partition("=")
+    if not sep or not key.strip():
+        raise argparse.ArgumentTypeError(f"expected key=value, got {s!r}")
+    return key.strip(), val
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="brain", description=__doc__)
     p.add_argument("--vault", help="vault folder (default: $SECOND_BRAIN_DIR or ~/SecondBrain)")
@@ -171,12 +185,13 @@ def build_parser():
     s = add("new", cmd_new, "create a wiki page from a template")
     s.add_argument("type", choices=PAGE_TYPES)
     s.add_argument("title")
+    s.add_argument("--date", type=date.fromisoformat, help="content date (default: date in title, else today)")
     s = add("save", cmd_save, "capture a source into raw/ (body on stdin or --file)")
     s.add_argument("--source", required=True, help="email | teams | zoom | doc | note ...")
     s.add_argument("--title", required=True)
     s.add_argument("--date", type=date.fromisoformat)
     s.add_argument("--id", default="", help="stable source id (message id, meeting uuid) for dedupe")
-    s.add_argument("--meta", action="append", default=[], help="extra frontmatter key=value")
+    s.add_argument("--meta", action="append", default=[], type=_kv, help="extra frontmatter key=value")
     s.add_argument("--file")
     s.add_argument("--vtt", action="store_true", help="body is a .vtt transcript; flatten it")
     s.add_argument("--redact", action="store_true", help="mask blocked data instead of refusing")
@@ -193,6 +208,7 @@ def build_parser():
     s.add_argument("--mine", action="store_true")
     s.add_argument("--waiting", action="store_true", help="only tasks owned by others")
     s.add_argument("--overdue", action="store_true")
+    s.add_argument("--who", help="only loops that name this person (owner or text)")
     s = add("people", cmd_people, "people not contacted recently")
     s.add_argument("--stale", type=int, default=30, help="days (default 30)")
     s = add("context", cmd_context, "everything the wiki links to a person/project/topic")
@@ -212,4 +228,8 @@ def main(argv=None) -> int:
     if a.cmd not in ("init", "scan", "vtt") and not (root / "CLAUDE.md").exists():
         print(f"no vault at {root}; run `brain init` first", file=sys.stderr)
         return 1
-    return a.fn(a, root) or 0
+    try:
+        return a.fn(a, root) or 0
+    except (FileNotFoundError, IsADirectoryError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1

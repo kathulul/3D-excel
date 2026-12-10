@@ -2,7 +2,7 @@
 type: person
 role:
 org:
-last_contact: {{date}}
+last_contact:
 ---
 # {{title}}
 
@@ -12,7 +12,7 @@ last_contact: {{date}}
 ## What they care about / are pushing for
 
 ## Commitments
-<!-- - [ ] what they owe me @[[{{title}}]] 📅 date   /   - [ ] what I owe them 📅 date -->
+<!-- tasks that belong to no project: owed to me: checkbox + @owner + due; owed by me: checkbox + due -->
 
 ## Interaction history
-<!-- - YYYY-MM-DD — one line ([[source]]) -->
+<!-- - YYYY-MM-DD — one line (source link) -->
