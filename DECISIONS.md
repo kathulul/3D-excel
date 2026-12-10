@@ -51,3 +51,5 @@ One line each: decision, then the reason after the dash.
 47. Cut `brain scan`, `brain vtt` and style-html.md; merged the two connector references — no workflow called them; fewer files to load.
 48. Workspace CLAUDE.md drops Layers and Guardrails — they duplicated SKILL.md and ingest.md and were loaded every session.
 49. A blocked Confluence page leaves a tombstone and deletes its old snapshot and edges — PHI never lingers from an earlier version.
+50. Viewer draws at most 1,500 pages (most relied on first), opens in Teams view past that, and adds a team filter. Search reaches pages that aren't drawn. Tested at 10,000 pages: the uncapped viewer froze the browser.
+51. Teams view keeps each team's 3 strongest links — at 35 teams, all 595 links made one solid blob.

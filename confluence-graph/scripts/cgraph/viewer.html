@@ -16,7 +16,7 @@
   .muted { color: #555; }
   .key { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
   #err { display: none; padding: 60px 20px; }
-  #legend { position: fixed; left: 12px; bottom: 12px; background: #fff; padding: 6px 8px; border: 1px solid #ddd; }
+  #legend { position: fixed; left: 12px; bottom: 12px; background: #fff; padding: 6px 8px; border: 1px solid #ddd; max-height: 40vh; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -28,7 +28,9 @@
   <label>As of <input type="range" id="asof" min="0" max="100" value="100"><span id="asofv"></span></label>
   <label><select id="color"><option value="team">Colour: team</option><option value="community">Colour: cluster</option></select></label>
   <label><input type="checkbox" id="people"> People</label>
+  <label><select id="team"><option value="">All teams</option></select></label>
   <input id="q" placeholder="Find page or entity" size="22">
+  <span id="note" class="muted"></span>
 </div>
 <div id="graph"></div>
 <div id="side"><p class="muted">Click a node for its relationships and evidence. Time axis lines nodes up by last update: older left, newer right.</p></div>
@@ -48,13 +50,16 @@
   const dates = DATA.nodes.map(dateOf).filter(Boolean).sort();
   const dMin = dates[0], dMax = dates[dates.length - 1];
   const toNum = d => d ? Date.parse(d) : NaN;
+  const MAX = 1500;  // more nodes than this freezes a laptop browser; tested at 10,000
   let graph = null, focusId = null;
 
   const keyOf = n => $("color").value === "team" ? (n.team || n.type) : String(n.community);
   const teamKeys = [...new Set(DATA.nodes.filter(n => n.type !== "person" && n.type !== "space").map(n => n.team || n.type))].sort();
   const commKeys = [...new Set(DATA.nodes.map(n => String(n.community)))];
   // index-based palette: distinct colours for the first 12 keys, grey beyond
-  const colour = k => { const keys = $("color").value === "team" ? teamKeys : commKeys; const i = keys.indexOf(String(k)); return i >= 0 && i < PALETTE.length ? PALETTE[i] : "#999"; };
+  const colour = k => { const keys = $("color").value === "team" ? teamKeys : commKeys; const i = keys.indexOf(String(k));
+    return i < 0 ? "#999" : i < PALETTE.length ? PALETTE[i] : `hsl(${(i * 137.5) % 360},55%,45%)`; };
+  const idOf = e => e.id || e;
 
   function asOfDate() {
     if (!dMin) return null;
@@ -72,8 +77,9 @@
       if (cutoff && dateOf(n) && dateOf(n) > cutoff) continue;
       keep.set(n.id, n);
     }
-    let links = DATA.links.filter(l => keep.has(l.source.id || l.source) && keep.has(l.target.id || l.target)
+    let links = DATA.links.filter(l => keep.has(idOf(l.source)) && keep.has(idOf(l.target))
                                      && (showPeople || !SKIP.has(l.relation)) && l.relation !== "in_space");
+    $("note").textContent = "";
     if ($("view").value === "teams") {
       const team = id => keep.get(id).team || keep.get(id).label;
       const tn = new Map(), tl = new Map();
@@ -87,9 +93,33 @@
         const k = [a, b].sort().join("\u0000");
         tl.set(k, (tl.get(k) || 0) + 1);
       }
-      return {nodes: [...tn.values()].map(t => Object.assign(t, {val: 1 + Math.sqrt(t.pages)})),
-              links: [...tl].map(([k, c]) => { const [a, b] = k.split("\u0000"); return {source: "team:" + a, target: "team:" + b, relation: c + " links", weight: c}; })};
+      // each team keeps its 3 strongest links, so 30+ teams stay readable
+      const all = [...tl].map(([k, c]) => { const [a, b] = k.split("\u0000"); return {source: "team:" + a, target: "team:" + b, relation: c + " links", weight: c}; })
+                         .sort((x, y) => y.weight - x.weight);
+      const deg = new Map(), top = [];
+      for (const l of all) if ((deg.get(l.source) || 0) < 3 || (deg.get(l.target) || 0) < 3) {
+        top.push(l); deg.set(l.source, (deg.get(l.source) || 0) + 1); deg.set(l.target, (deg.get(l.target) || 0) + 1);
+      }
+      if (top.length < all.length) $("note").textContent = `Strongest ${top.length} of ${all.length} team links.`;
+      const wMax = top.length ? top[0].weight : 1;
+      for (const l of top) l.weight = 1 + 48 * l.weight / wMax;  // width scale: strongest = 7px
+      return {nodes: [...tn.values()].map(t => Object.assign(t, {val: 1 + Math.sqrt(t.pages)})), links: top};
     }
+    const team = $("team").value;
+    if (team) {  // the team's pages plus whatever they touch
+      const core = new Set([...keep.values()].filter(n => n.team === team).map(n => n.id));
+      const near = new Set(core);
+      for (const l of links) { const a = idOf(l.source), b = idOf(l.target); if (core.has(a)) near.add(b); if (core.has(b)) near.add(a); }
+      for (const id of [...keep.keys()]) if (!near.has(id)) keep.delete(id);
+    }
+    if (keep.size > MAX) {  // keep the most relied-on, plus the focused node and its neighbours
+      const pin = new Set(focusId ? [focusId] : []);
+      for (const l of links) { const a = idOf(l.source), b = idOf(l.target); if (a === focusId) pin.add(b); if (b === focusId) pin.add(a); }
+      const ranked = [...keep.values()].sort((a, b) => (pin.has(b.id) - pin.has(a.id)) || (b.inbound - a.inbound));
+      $("note").textContent = `Top ${MAX} of ${keep.size} by inbound links. Pick a team or search to see the rest.`;
+      for (const n of ranked.slice(MAX)) keep.delete(n.id);
+    }
+    links = links.filter(l => keep.has(idOf(l.source)) && keep.has(idOf(l.target)));
     return {nodes: [...keep.values()].map(n => Object.assign({}, n, {val: 1 + n.inbound})),
             links: links.map(l => Object.assign({}, l, {source: l.source.id || l.source, target: l.target.id || l.target}))};
   }
@@ -125,6 +155,8 @@
       .cooldownTicks(120).onEngineStop(() => { if (!graph._fitted) { graph._fitted = true; graph.zoomToFit(400, 40); } });
     if (!is3d) {
       graph.nodeRelSize(4);
+      if ($("view").value === "teams") graph.d3Force("charge").strength(-60 * data.nodes.length);
+      if ($("view").value === "teams") graph.d3Force("link").distance(220);
       if ($("view").value === "teams") graph.nodeCanvasObjectMode(() => "after").nodeCanvasObject((n, ctx, scale) => {
         ctx.font = `${12 / scale}px system-ui, sans-serif`; ctx.fillStyle = "#111"; ctx.textAlign = "center";
         ctx.fillText(`${n.label} (${n.pages})`, n.x, n.y + 4 * Math.sqrt(n.val) + 12 / scale);
@@ -162,7 +194,7 @@
   function legend() {
     const box = document.createElement("div");
     const keys = $("color").value === "team" ? teamKeys : [];
-    for (const k of keys.slice(0, PALETTE.length)) {
+    for (const k of keys) {
       const row = document.createElement("div");
       const sw = document.createElement("span"); sw.className = "key"; sw.style.background = colour(k);
       row.appendChild(sw); row.appendChild(document.createTextNode(k)); box.appendChild(row);
@@ -173,14 +205,24 @@
   $("q").addEventListener("keydown", e => {
     if (e.key !== "Enter") return;
     const q = e.target.value.toLowerCase();
-    const hit = graph.graphData().nodes.find(n => String(n.label).toLowerCase().includes(q));
-    if (!hit) return;
+    const match = n => n.type !== "space" && String(n.label).toLowerCase().includes(q);
+    let hit = graph.graphData().nodes.find(match);
+    if (!hit) {  // not drawn (capped or filtered): bring it and its neighbours in
+      const n = DATA.nodes.find(match);
+      if (!n) { $("note").textContent = "No match."; return; }
+      focusId = n.id; $("team").value = ""; $("view").value = "pages"; render();
+      hit = graph.graphData().nodes.find(x => x.id === n.id);
+      show(hit);
+      return setTimeout(() => $("q").dispatchEvent(new KeyboardEvent("keydown", {key: "Enter"})), 1500);
+    }
     show(hit);
     if ($("mode").value === "3d") graph.cameraPosition({x: hit.x * 1.4, y: hit.y * 1.4, z: (hit.z || 0) + 200}, hit, 800);
     else { graph.centerAt(hit.x, hit.y, 800); graph.zoom(4, 800); }
   });
-  for (const id of ["view", "mode", "time", "color", "people"]) $(id).addEventListener("change", render);
-  $("asof").addEventListener("input", render);
+  for (const k of teamKeys) if (DATA.nodes.some(n => n.type === "page" && n.team === k)) $("team").add(new Option(k, k));
+  if (DATA.nodes.filter(n => n.type === "page").length > MAX) $("view").value = "teams";
+  for (const id of ["view", "mode", "time", "color", "people", "team"]) $(id).addEventListener("change", render);
+  $("asof").addEventListener("change", render);
   window.addEventListener("resize", render);
   if (!dMin) { $("asof").disabled = true; $("time").disabled = true; }
   render();
