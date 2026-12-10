@@ -279,7 +279,7 @@ def build_parser():
     add("help", cmd_help, "what you can ask for")
 
     s = add("save", cmd_save, "capture a source into raw/ (body on stdin or --file)")
-    s.add_argument("--source", required=True, help="email | teams | zoom | teams-meeting | doc | note")
+    s.add_argument("--source", required=True, help="email | teams | zoom | teams-meeting | doc | jira | confluence | note")
     s.add_argument("--title", required=True)
     s.add_argument("--date", type=date.fromisoformat)
     s.add_argument("--id", default="", help="stable source id (message id, meeting uuid) for dedupe")

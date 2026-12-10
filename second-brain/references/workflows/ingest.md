@@ -11,6 +11,9 @@
    - Decisions: `brain new decision "YYYY-MM-DD <title>"`, linked from the topic or project.
    - Commitments: one task line on ONE owning page. Mine: `- [ ] … 📅 date`. Owed to me: `- [ ] … @[[Owner]] 📅 date` (`@FirstLast` if they have no page).
      Use stated dates only. Meeting pages list actions as plain bullets.
+   - Jira is the system of record for its own work: put the issue key and status on the project page (`ABC-123 In Progress, due Fri 12 Dec`), and never copy a Jira
+     issue into a wiki task. Wiki tasks are only for commitments that live nowhere else (from email, chat or meetings).
+   - Confluence: absorb decisions, owners and dates into the topic or project page with the page link. Don't mirror whole pages.
    - Contradictions: strike through the old claim with the date and keep both sources.
    - Copy `sensitivity:` from the raw item into every page derived from it.
 4. Run `brain mark-ingested <files…>`, `brain index` and `brain lint`. Fix what you broke.

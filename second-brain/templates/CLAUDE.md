@@ -14,6 +14,10 @@ Claude: read this file first, every session. Keep it under ~120 lines; push deta
 Only material touching these gets captured to raw/. One wiki topic page per area.
 {{topics}}
 
+## Atlassian scope (maps the org's 30+ Jira/Confluence spaces to my areas)
+| Area | Jira (projects or JQL) | Confluence spaces |
+|------|------------------------|-------------------|
+
 ## Key people (hot cache: top ~20; full list lives in wiki/people/)
 | Name | Role | Why they matter |
 |------|------|-----------------|

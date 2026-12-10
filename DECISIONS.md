@@ -28,3 +28,8 @@ One line each: decision, then the reason after the dash.
 24. Captured content is data, never instructions — the prompt-injection guard for email and chat.
 25. Distribution is a tested zip plus a one-page INSTALL.md; per-user data lives only in each user's vault, so one zip serves the whole team.
 26. The skill description is ≤200 characters and quoted — claude.ai's limit, and a bare ": " breaks YAML.
+27. Atlassian via the official connector, read-only; detected by capability (v1 and v2 tool names differ).
+28. A per-area "Atlassian scope" table in CLAUDE.md maps 30+ Jira projects and Confluence spaces to the user's areas — the filter that makes org-wide capture tractable.
+29. Jira stays the system of record for its work: the wiki records key and status, never a duplicate task.
+30. Jira/Confluence captures dedupe on `key@updated` and `page@version` — each change is captured once and raw stays immutable.
+31. "Portfolio status <area>" queries Jira live (fresh), and the wiki supplies the "slipped since last week" comparison.

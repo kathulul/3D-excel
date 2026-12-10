@@ -1,14 +1,14 @@
 # Second Brain: an executive "work me" skill for Claude
 
-A Claude skill that builds and maintains a personal knowledge base from **Outlook, Teams, SharePoint/OneDrive and Zoom AI
-summaries**, so you can ask it anything about your areas and get an expert answer with sources. It also handles two daily chores:
+A Claude skill that builds and maintains a personal knowledge base from **Outlook, Teams, SharePoint/OneDrive, Zoom AI
+summaries, Jira and Confluence**, so you can ask it anything about your areas and get an expert answer with sources. It also handles two daily chores:
 **drafting replies to approval requests** and **getting your boss's asks half done**.
 
 It's modelled on a tech executive's setup (a daily capture skill feeding a Karpathy-style LLM wiki, read in Obsidian) and adapted
 for a pharma digital strategy and operations role.
 
 ```
- Outlook · Teams · SharePoint · Zoom        (Claude's connectors, detected at runtime, with fallbacks)
+ Outlook · Teams · SharePoint · Zoom · Jira · Confluence   (Claude's connectors, detected at runtime, with fallbacks)
                  │  collect (daily)  ── safety scan: PHI/credentials blocked, MNPI/privileged tagged
                  ▼
             raw/YYYY-MM-DD/                  immutable, deduplicated captures
@@ -26,7 +26,7 @@ for a pharma digital strategy and operations role.
 | Claude Code | `cp -r second-brain ~/.claude/skills/` (or symlink it) |
 | claude.ai / Cowork / Desktop | `./tools/build-zip.sh` (tests, then `dist/second-brain.zip`), then go to Settings → Capabilities → Skills → Upload. To roll out to a team, share the zip and [INSTALL.md](INSTALL.md). |
 
-Then connect **Microsoft 365** and **Zoom for Claude**, and say "set up my second brain". Say "help" to see everything it does.
+Then connect **Microsoft 365**, **Zoom for Claude** and **Atlassian**, and say "set up my second brain". Say "help" to see everything it does.
 
 ## Use
 
